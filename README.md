@@ -46,7 +46,8 @@ Rule labels are the keys joined by `-`, with the specification's `*` kept on
 fields that may be fuzzy, for example `given*-family-birthDate-ssnLast4` (rule
 04). Labels name fields, not rule numbers, so a renumbering does not change
 what goes on the wire, and rules that differ only in which field may be fuzzy
-stay distinct.
+stay distinct. A row with more than one starred field keeps that exact label
+and adds one extra rule per starred field, labeled with `|fuzzy:` and the key.
 
 ## Normalization
 
@@ -57,9 +58,13 @@ name placeholders contain whitespace and punctuation.
 
 ## Not yet implemented
 
-- **Fuzzy matching (§V.E).** Fields marked `*` match exactly. Their
-  `demographicalts` functions (Damerau-Levenshtein distance 1 for names of 5 or
-  more characters, ±1 day for DOB) do not exist yet.
+- **Fuzzy matching (§V.E) is wired for distance 1 and date of birth ±1 day.**
+  `given`, `family`, and `line` use `dameraulevenshtein-1-5` (identity, then
+  every one-edit alternative when the value is at least 5 characters).
+  `birthDate` uses `dateofbirth` (identity, previous day, next day). A row
+  with one starred field sets that function on the starred component. A row
+  with more than one starred field keeps an exact rule and adds one extra
+  rule per starred field, so a single hit is fuzzy in only one field.
 - **Category 2** (Household + Individual rules).
 - **Identifier namespaces.** `legalId`, `memberId`, `subscriberId` and
   `identifier` are expected to carry their namespace in the value; how it is
