@@ -6,9 +6,13 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/PortobelloAuth/go-opm-core/pkg/demographicalts"
 	"github.com/PortobelloAuth/go-opm-core/pkg/normalization"
 	"github.com/PortobelloAuth/go-opm-core/pkg/normalization/placeholder"
 	"github.com/PortobelloAuth/go-opm-core/pkg/rules"
+
+	_ "github.com/PortobelloAuth/go-opm-core/pkg/demographicalts/dameraulevenshtein"
+	_ "github.com/PortobelloAuth/go-opm-core/pkg/demographicalts/dateofbirthalts"
 )
 
 // Version is the patientmatching.org specification version this module implements.
@@ -106,30 +110,100 @@ func New() (*rules.RuleSet, error) {
 		seqs[k] = seq
 	}
 
+	// given, family, and line use distance-1 edits. birthDate uses ±1 calendar
+	// day. Limit stays 0 so the non-exact alternatives are returned.
+	nameAlt, err := demographicalts.New("dameraulevenshtein-1-5")
+	if err != nil {
+		return nil, err
+	}
+	dobAlt, err := demographicalts.New("dateofbirth")
+	if err != nil {
+		return nil, err
+	}
+
 	rs := &rules.RuleSet{Rules: make([]rules.Rule, 0, len(category1))}
 	for _, r := range category1 {
 		names := strings.Fields(r.fields)
-		components := make([]rules.RuleDemographic, 0, len(names))
-		for _, n := range names {
-			k := strings.TrimSuffix(n, "*")
-			seq, ok := seqs[k]
-			if !ok {
-				return nil, fmt.Errorf("rule %s: unknown demographic %s", r.id, k)
+		label := strings.Join(names, "-")
+		starred := starredKeys(names)
+		// componentmatcher matches every component through its alternatives at
+		// once. One starred field can carry Alternatives on the rule itself.
+		// Two or more starred fields stay exact on that rule, and each starred
+		// field gets its own extra rule so a hit is fuzzy in only one field.
+		if len(starred) <= 1 {
+			fuzzyKey := ""
+			if len(starred) == 1 {
+				fuzzyKey = starred[0]
 			}
-			// TODO: fuzzy Alternatives for "*" fields (Damerau-Levenshtein 1 for
-			// names of 5+ characters, ±1 day for DOB) are not built yet.
-			components = append(components, rules.RuleDemographic{
-				Label:          k,
-				Key:            k,
-				Normalizations: seq,
+			components, err := ruleComponents(r.id, names, seqs, fuzzyKey, nameAlt, dobAlt)
+			if err != nil {
+				return nil, err
+			}
+			rs.Rules = append(rs.Rules, rules.Rule{
+				Label:      label,
+				Components: components,
 			})
+			continue
+		}
+		exact, err := ruleComponents(r.id, names, seqs, "", nameAlt, dobAlt)
+		if err != nil {
+			return nil, err
 		}
 		rs.Rules = append(rs.Rules, rules.Rule{
-			Label:      strings.Join(names, "-"),
-			Components: components,
+			Label:      label,
+			Components: exact,
 		})
+		for _, key := range starred {
+			components, err := ruleComponents(r.id, names, seqs, key, nameAlt, dobAlt)
+			if err != nil {
+				return nil, err
+			}
+			rs.Rules = append(rs.Rules, rules.Rule{
+				Label:      label + "|fuzzy:" + key,
+				Components: components,
+			})
+		}
 	}
 	return rs, nil
+}
+
+func starredKeys(names []string) []string {
+	starred := make([]string, 0)
+	for _, n := range names {
+		if strings.HasSuffix(n, "*") {
+			starred = append(starred, strings.TrimSuffix(n, "*"))
+		}
+	}
+	return starred
+}
+
+func ruleComponents(ruleID string, names []string, seqs map[string]*normalization.NormalizationSequence, fuzzyKey string, nameAlt, dobAlt demographicalts.DemographicAlternativesFn) ([]rules.RuleDemographic, error) {
+	components := make([]rules.RuleDemographic, 0, len(names))
+	for _, n := range names {
+		k := strings.TrimSuffix(n, "*")
+		seq, ok := seqs[k]
+		if !ok {
+			return nil, fmt.Errorf("rule %s: unknown demographic %s", ruleID, k)
+		}
+		var alt demographicalts.DemographicAlternativesFn
+		if k == fuzzyKey {
+			switch k {
+			case Given, Family, Line:
+				alt = nameAlt
+			case BirthDate:
+				alt = dobAlt
+			default:
+				return nil, fmt.Errorf("rule %s: no fuzzy alternative for %s", ruleID, k)
+			}
+		}
+		components = append(components, rules.RuleDemographic{
+			Label:          k,
+			Key:            k,
+			Normalizations: seq,
+			Alternatives:   alt,
+		})
+	}
+	return components, nil
 }
 
 func newSequence(names []string) (*normalization.NormalizationSequence, error) {

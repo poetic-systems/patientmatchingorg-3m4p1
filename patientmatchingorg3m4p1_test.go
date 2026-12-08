@@ -11,6 +11,7 @@ import (
 	goopmcore "github.com/PortobelloAuth/go-opm-core"
 	"github.com/PortobelloAuth/go-opm-core/pkg/match"
 	"github.com/PortobelloAuth/go-opm-core/pkg/normalization"
+	"github.com/PortobelloAuth/go-opm-core/pkg/rules"
 )
 
 // specKeys maps the field names used in Table 2 to demographic keys.
@@ -83,30 +84,77 @@ func TestNew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(flat) != len(category1) {
-		t.Fatalf("flattened %d rules, want %d", len(flat), len(category1))
-	}
-	seen := make(map[string]bool)
+	byLabel := make(map[string]int, len(flat))
 	for i, fr := range flat {
-		names := strings.Fields(category1[i].fields)
-		if want := strings.Join(names, "-"); fr.Label != want {
-			t.Errorf("rule %s: label %q, want %q", category1[i].id, fr.Label, want)
+		if _, ok := byLabel[fr.Label]; ok {
+			t.Errorf("duplicate label %q", fr.Label)
 		}
-		if seen[fr.Label] {
-			t.Errorf("rule %s: duplicate label %q", category1[i].id, fr.Label)
+		byLabel[fr.Label] = i
+	}
+	for _, row := range category1 {
+		names := strings.Fields(row.fields)
+		label := strings.Join(names, "-")
+		idx, ok := byLabel[label]
+		if !ok {
+			t.Errorf("rule %s: missing original label %q", row.id, label)
+			continue
 		}
-		seen[fr.Label] = true
-		if len(fr.Components) != len(names) {
-			t.Fatalf("rule %s: %d components, want %d", category1[i].id, len(fr.Components), len(names))
+		orig := flat[idx]
+		starred := starredKeys(names)
+		if len(orig.Components) != len(names) {
+			t.Fatalf("rule %s: %d components, want %d", row.id, len(orig.Components), len(names))
 		}
-		for j, c := range fr.Components {
+		for j, c := range orig.Components {
 			if want := strings.TrimSuffix(names[j], "*"); c.Key != want {
-				t.Errorf("rule %s: component %d key %q, want %q", category1[i].id, j, c.Key, want)
+				t.Errorf("rule %s: component %d key %q, want %q", row.id, j, c.Key, want)
 			}
 			if c.Normalizations == nil || len(c.Normalizations.Seq) == 0 {
-				t.Errorf("rule %s: %s has no normalizations", category1[i].id, c.Key)
+				t.Errorf("rule %s: %s has no normalizations", row.id, c.Key)
 			}
 		}
+		if len(starred) >= 2 {
+			for _, c := range orig.Components {
+				if c.Alternatives != nil {
+					t.Errorf("rule %s: exact rule sets Alternatives on %s", row.id, c.Key)
+				}
+			}
+			for _, key := range starred {
+				extraLabel := label + "|fuzzy:" + key
+				extraIdx, ok := byLabel[extraLabel]
+				if !ok {
+					t.Errorf("rule %s: missing %q", row.id, extraLabel)
+					continue
+				}
+				assertOneAlternative(t, extraLabel, flat[extraIdx].Components, key)
+			}
+			continue
+		}
+		if len(starred) == 1 {
+			assertOneAlternative(t, label, orig.Components, starred[0])
+			continue
+		}
+		for _, c := range orig.Components {
+			if c.Alternatives != nil {
+				t.Errorf("rule %s: unstarred rule sets Alternatives on %s", row.id, c.Key)
+			}
+		}
+	}
+}
+
+func assertOneAlternative(t *testing.T, label string, components []rules.RuleDemographic, key string) {
+	t.Helper()
+	set := 0
+	for _, c := range components {
+		if c.Alternatives == nil {
+			continue
+		}
+		set++
+		if c.Key != key {
+			t.Errorf("%s: Alternatives on %s, want %s", label, c.Key, key)
+		}
+	}
+	if set != 1 {
+		t.Errorf("%s: %d components with Alternatives, want 1", label, set)
 	}
 }
 
@@ -231,21 +279,35 @@ func TestPlaintextMatch(t *testing.T) {
 		}
 		return m
 	}
+	smith := map[string]string{
+		Given: "Mary", Family: "Smith", BirthDate: "1980-02-29", SSNLast4: "4821",
+	}
 	for _, tc := range []struct {
 		name string
+		left map[string]string
 		b    map[string]string
 		want bool
 	}{
-		{"same record", a, true},
-		{"formatting differs", with(Given, "jose", Family, "OBrien", BirthDate, "02/29/1980", Phone, "1-212-736-5000", SSNLast4, "4821"), true},
-		{"only given+DOB (no rule)", map[string]string{Given: "José", BirthDate: "1980-02-29"}, false},
-		{"given+DOB+phone (rule 11)", map[string]string{Given: "jose", BirthDate: "1980-02-29", Phone: "212.736.5000"}, true},
-		{"given+family+DOB+SSN, different DOB", with(BirthDate, "1980-03-01", Phone, "", Email, ""), false},
-		{"placeholder phone never matches", map[string]string{Given: "José", BirthDate: "1980-02-29", Phone: "555-555-5555"}, false},
-		{"placeholder on both sides", map[string]string{Given: "Unknown", Phone: "202-555-0100"}, false},
-		{"different person", map[string]string{Given: "Ann", Family: "Lee", BirthDate: "1990-01-01", SSNLast4: "9999"}, false},
+		{"same record", nil, a, true},
+		{"formatting differs", nil, with(Given, "jose", Family, "OBrien", BirthDate, "02/29/1980", Phone, "1-212-736-5000", SSNLast4, "4821"), true},
+		{"only given+DOB (no rule)", nil, map[string]string{Given: "José", BirthDate: "1980-02-29"}, false},
+		{"given+DOB+phone (rule 11)", nil, map[string]string{Given: "jose", BirthDate: "1980-02-29", Phone: "212.736.5000"}, true},
+		{"given+family+DOB+SSN, different DOB", nil, with(BirthDate, "1980-03-01", Phone, "", Email, ""), false},
+		{"placeholder phone never matches", nil, map[string]string{Given: "José", BirthDate: "1980-02-29", Phone: "555-555-5555"}, false},
+		{"placeholder on both sides", nil, map[string]string{Given: "Unknown", Phone: "202-555-0100"}, false},
+		{"different person", nil, map[string]string{Given: "Ann", Family: "Lee", BirthDate: "1990-01-01", SSNLast4: "9999"}, false},
+		{"family Smith versus Smyth", smith, map[string]string{Given: "Mary", Family: "Smyth", BirthDate: "1980-02-29", SSNLast4: "4821"}, true},
+		{"family Smith versus Smyth and birthDate one day off", smith, map[string]string{Given: "Mary", Family: "Smyth", BirthDate: "1980-03-01", SSNLast4: "4821"}, false},
+		{"rule 02 birthDate plus one day", map[string]string{Given: "Mary", Family: "Smith", BirthDate: "1980-02-29", Phone: "(212) 736-5000"}, map[string]string{Given: "Mary", Family: "Smith", BirthDate: "1980-03-01", Phone: "(212) 736-5000"}, true},
+		{"rule 11 did not gain plus or minus one day", map[string]string{Given: "Mary", BirthDate: "1980-02-29", Phone: "(212) 736-5000"}, map[string]string{Given: "Mary", BirthDate: "1980-03-01", Phone: "(212) 736-5000"}, false},
+		{"four letter given name edit", map[string]string{Given: "Anna", Family: "Smith", BirthDate: "1980-02-29", SSNLast4: "4821"}, map[string]string{Given: "Annb", Family: "Smith", BirthDate: "1980-02-29", SSNLast4: "4821"}, false},
+		{"rule 01 street one digit off", map[string]string{Given: "Mary", Family: "Smith", BirthDate: "1980-02-29", Line: "500 Broadway Apt 4"}, map[string]string{Given: "Mary", Family: "Smith", BirthDate: "1980-02-29", Line: "500 Broadway Apt 5"}, true},
 	} {
-		got, err := goopmcore.PlaintextMatch(&match.Demographics{Raw: a}, &match.Demographics{Raw: tc.b}, rs)
+		left := tc.left
+		if left == nil {
+			left = a
+		}
+		got, err := goopmcore.PlaintextMatch(&match.Demographics{Raw: left}, &match.Demographics{Raw: tc.b}, rs)
 		if err != nil {
 			t.Errorf("%s: %v", tc.name, err)
 			continue
