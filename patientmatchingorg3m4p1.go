@@ -437,39 +437,13 @@ func NewCategory2() (*matchingrules.MatchingRules, error) {
 		})
 	}
 
-	// Build individual stage rules from Table 2-I row I-01.
-	// I-01: First Name + DOB. Fuzzy in only one field per rule.
-	// Rule 1: exact given + exact birthDate (baseline)
-	// Rule 2: fuzzy given + exact birthDate (I-01|fuzzy:given)
-	// Rule 3: exact given + fuzzy birthDate (I-01|fuzzy:birthDate)
-	//
-	// Caveat: §III.C.7 requires First Name to be compared exactly, not fuzzily,
-	// whenever the household tier resolves to more than one candidate sharing an
-	// identical DOB (Table 2-I's I-01 gating column says the same). That is a
-	// resolution-time condition the rule set cannot express; downstream matching
-	// must enforce it when selecting among household candidates.
-	individualRules := []rules.Rule{
-		{
-			Label: "given-birthDate",
-			Components: []rules.RuleDemographic{
-				{Label: Given, Keys: []string{Given}, Normalizations: seqs[Given]},
-				{Label: BirthDate, Keys: []string{BirthDate}, Normalizations: seqs[BirthDate]},
-			},
-		},
-		{
-			Label: "given-birthDate|fuzzy:given",
-			Components: []rules.RuleDemographic{
-				{Label: Given, Keys: []string{Given}, Normalizations: seqs[Given], Alternatives: nameAlt},
-				{Label: BirthDate, Keys: []string{BirthDate}, Normalizations: seqs[BirthDate]},
-			},
-		},
-		{
-			Label: "given-birthDate|fuzzy:birthDate",
-			Components: []rules.RuleDemographic{
-				{Label: Given, Keys: []string{Given}, Normalizations: seqs[Given]},
-				{Label: BirthDate, Keys: []string{BirthDate}, Normalizations: seqs[BirthDate], Alternatives: dobAlt},
-			},
-		},
+	// Individual stage, Table 2-I row I-01: First Name + DOB, either fuzzy,
+	// built like a Category 1 row (one fuzzy field per hit, plus a nickname
+	// variant). The suffix check applies here, where the person is identified.
+	individual := []struct{ id, fields string }{{"I-01", "given* birthDate*"}}
+	individualRules, err := rowRules(individual, seqs, alts)
+	if err != nil {
+		return nil, err
 	}
 
 	return matchingrules.New([]matchingrules.Stage{
