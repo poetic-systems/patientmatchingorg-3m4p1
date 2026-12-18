@@ -10,9 +10,9 @@ import (
 	"github.com/poetic-systems/patientmatchingorg-3m4p1"
 )
 
-func category1Matcher(t *testing.T) match.Matcher {
+func category1Matcher(t *testing.T, opts ...patientmatchingorg3m4p1.Option) match.Matcher {
 	t.Helper()
-	rs, err := patientmatchingorg3m4p1.New()
+	rs, err := patientmatchingorg3m4p1.New(opts...)
 	if err != nil {
 		t.Fatalf("New: %s", err)
 	}
@@ -27,9 +27,9 @@ func category1Matcher(t *testing.T) match.Matcher {
 	return m
 }
 
-func category2Matcher(t *testing.T) match.Matcher {
+func category2Matcher(t *testing.T, opts ...patientmatchingorg3m4p1.Option) match.Matcher {
 	t.Helper()
-	mr, err := patientmatchingorg3m4p1.NewCategory2()
+	mr, err := patientmatchingorg3m4p1.NewCategory2(opts...)
 	if err != nil {
 		t.Fatalf("NewCategory2: %s", err)
 	}
@@ -101,6 +101,37 @@ func TestNicknames(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := compareRaw(t, m, tc.left, tc.right)
+			if got.Matched != tc.want {
+				t.Errorf("Matched = %t, want %t; rules=%v", got.Matched, tc.want, trueKeys(got.Rules))
+			}
+		})
+	}
+}
+
+// WithNicknameToNickname restores go-opm-core's and b.well's behavior: names
+// that share a nickname match, and name-to-nickname still does.
+func TestNicknameToNicknameOption(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		m           match.Matcher
+		left, right map[string]string
+		want        bool
+	}{
+		{"category 1, names sharing a nickname", category1Matcher(t, patientmatchingorg3m4p1.WithNicknameToNickname()),
+			with(rule11, "given", "William", "family", "Adeyemi"), with(rule11, "given", "Robert"), true},
+		{"category 1, nickname both ways", category1Matcher(t, patientmatchingorg3m4p1.WithNicknameToNickname()),
+			with(rule11, "given", "William"), with(rule11, "given", "Bill"), true},
+		{"category 1, unrelated name", category1Matcher(t, patientmatchingorg3m4p1.WithNicknameToNickname()),
+			with(rule11, "given", "William"), with(rule11, "given", "Peter", "family", "Adeyemi"), false},
+		{"category 2, names sharing a nickname", category2Matcher(t, patientmatchingorg3m4p1.WithNicknameToNickname()),
+			map[string]string{"ssnLast4": "4821", "phone": "2127361234", "birthDate": "2012-03-04", "given": "William"},
+			map[string]string{"ssnLast4": "4821", "phone": "2127361234", "birthDate": "2012-03-04", "given": "Robert"}, true},
+		{"category 2 default, names sharing a nickname", category2Matcher(t),
+			map[string]string{"ssnLast4": "4821", "phone": "2127361234", "birthDate": "2012-03-04", "given": "William"},
+			map[string]string{"ssnLast4": "4821", "phone": "2127361234", "birthDate": "2012-03-04", "given": "Robert"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := compareRaw(t, tc.m, tc.left, tc.right)
 			if got.Matched != tc.want {
 				t.Errorf("Matched = %t, want %t; rules=%v", got.Matched, tc.want, trueKeys(got.Rules))
 			}

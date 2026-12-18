@@ -75,9 +75,12 @@ name placeholders contain whitespace and punctuation.
     one side only does not.
   - *Nicknames:* every row with `given` gets a `<label>|nicknames:given`
     variant whose other fields are exact, so a nickname is that hit's one
-    non-exact field. A nickname matches the other record's given name only,
-    never one of its nicknames (core's `nicknames` alternative allows
-    nickname-to-nickname, which matches William to Robert through "bill").
+    non-exact field. By default a nickname matches the other record's given
+    name only, never one of its nicknames. §V.B.1 does not choose between the
+    two. Pass `WithNicknameToNickname()` to `New` or `NewCategory2` to also
+    match nickname to nickname, as go-opm-core's `nicknames` alternative and
+    b.well's reference library do. That matches William to Robert through
+    "bill".
   - *All known names:* `given` and `family` also read `given.1` …
     `given.3` (`KnownNameKey`, `MaxKnownNames`). This key convention belongs
     to the translation layer and may change with it.

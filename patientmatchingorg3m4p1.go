@@ -135,7 +135,8 @@ var category1 = []struct{ id, fields string }{
 // v3.4.1. Each Rule is labeled with its fields joined by "-", keeping the "*"
 // fuzzy marker so that rules differing only in which field may be fuzzy (04
 // and 05, for example) stay distinct. Labels name fields, not rule numbers.
-func New() (*rules.RuleSet, error) {
+func New(opts ...Option) (*rules.RuleSet, error) {
+	o := newOptions(opts)
 	seqs := make(map[string]*normalization.NormalizationSequence, len(normalizations))
 	for k, names := range normalizations {
 		seq, err := newSequence(names)
@@ -155,7 +156,7 @@ func New() (*rules.RuleSet, error) {
 	if err != nil {
 		return nil, err
 	}
-	nickAlt, err := nicknamesToGiven()
+	nickAlt, err := nicknameAlternatives(o)
 	if err != nil {
 		return nil, err
 	}
@@ -255,12 +256,46 @@ func nicknameRules(rows []struct{ id, fields string }, seqs map[string]*normaliz
 	return out, nil
 }
 
+// Option configures New and NewCategory2.
+type Option func(*options)
+
+type options struct {
+	nicknameToNickname bool
+}
+
+func newOptions(opts []Option) options {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
+	return o
+}
+
+// WithNicknameToNickname lets a nickname match the other record's nicknames
+// as well as its given name. That is go-opm-core's "nicknames" behavior and
+// b.well's reference library's: it adds nickname expansions to both records'
+// first names and matches on any overlap. Two different names that share a
+// nickname then match: William and Robert both list "bill".
+//
+// Without this option a nickname matches only the other record's given name.
+// The specification does not choose between the two. v3.4.1 §V.B.1 requires
+// only "a versioned reference table of nickname values first name field used
+// in matching", so the default is the narrower, conservative subset.
+func WithNicknameToNickname() Option {
+	return func(o *options) { o.nicknameToNickname = true }
+}
+
+func nicknameAlternatives(o options) (demographicalts.DemographicAlternativesFn, error) {
+	if o.nicknameToNickname {
+		return demographicalts.New("nicknames")
+	}
+	return nicknamesToGiven()
+}
+
 // nicknamesToGiven wraps go-opm-core's "nicknames" alternatives so that a
 // nickname may match only the other record's given name, never one of its
 // nicknames. Core sets MayMatch to both labels, which lets two different names
-// that share a nickname match each other: William and Robert both list
-// "bill". The spec's nickname match is name-to-nickname, not
-// nickname-to-nickname.
+// that share a nickname match each other. See WithNicknameToNickname.
 func nicknamesToGiven() (demographicalts.DemographicAlternativesFn, error) {
 	core, err := demographicalts.New("nicknames")
 	if err != nil {
@@ -398,7 +433,8 @@ var category2Household = []struct {
 // expressly states otherwise, no more than one field in a qualifying
 // combination may be satisfied by fuzzy comparison." This package takes that
 // stricter reading: a conservative subset of the permissive match set.
-func NewCategory2() (*matchingrules.MatchingRules, error) {
+func NewCategory2(opts ...Option) (*matchingrules.MatchingRules, error) {
+	o := newOptions(opts)
 	seqs := make(map[string]*normalization.NormalizationSequence, len(normalizations))
 	for k, names := range normalizations {
 		seq, err := newSequence(names)
@@ -416,7 +452,7 @@ func NewCategory2() (*matchingrules.MatchingRules, error) {
 	if err != nil {
 		return nil, err
 	}
-	nickAlt, err := nicknamesToGiven()
+	nickAlt, err := nicknameAlternatives(o)
 	if err != nil {
 		return nil, err
 	}
