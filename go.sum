@@ -1,5 +1,7 @@
 github.com/PortobelloAuth/go-opm-core v0.0.0-20261218064258-010aee0f3301 h1:7aCelfMw86nIWTB7uTiBcgAoSD18SEMaOMX7jGky1To=
 github.com/PortobelloAuth/go-opm-core v0.0.0-20261218064258-010aee0f3301/go.mod h1:Paa6JTYW8wqaFDWUPdfMHnxRHKnIGjZrxoWQNCwgU0k=
+github.com/PortobelloAuth/go-opm-core v0.0.0-20261218200830-a163483d1675 h1:VLwcmrPjHEAXORP6aWY7xs6AO1T6sTZqEYDfhckeMgM=
+github.com/PortobelloAuth/go-opm-core v0.0.0-20261218200830-a163483d1675/go.mod h1:Paa6JTYW8wqaFDWUPdfMHnxRHKnIGjZrxoWQNCwgU0k=
 github.com/PortobelloAuth/go-projectusat v0.1.0-alpha.4 h1:wSYWDXSON1ouKW9O4wLziNZKUQu++M7+oaU0FkL66eY=
 github.com/PortobelloAuth/go-projectusat v0.1.0-alpha.4/go.mod h1:mC/EtS+g1aAY+QE6zV8xK11chh+Kwr6RRNPW7jvuV1s=
 github.com/anyascii/go v0.3.3 h1:A3BhW92hXPYPb8Y1+zLOip8xjSxNcdl1FaxzTmFxrhs=

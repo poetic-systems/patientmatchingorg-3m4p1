@@ -3,7 +3,7 @@ module github.com/poetic-systems/patientmatchingorg-3m4p1
 go 1.26.0
 
 require (
-	github.com/PortobelloAuth/go-opm-core v0.0.0-20261218064258-010aee0f3301
+	github.com/PortobelloAuth/go-opm-core v0.0.0-20261218200830-a163483d1675
 	golang.org/x/text v0.44.0
 )
 

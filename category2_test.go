@@ -14,24 +14,6 @@ func TestCategory2HouseholdThenIndividual(t *testing.T) {
 		t.Fatalf("NewCategory2: %s", err)
 	}
 
-	// Debug: check what stages and rules were created
-	stages := mr.Stages()
-	t.Logf("Created %d stages", len(stages))
-	for _, s := range stages {
-		t.Logf("Stage: %s, Requires: %v", s.Name, s.Requires)
-		rules, err := mr.GetRulesForStage(s.Name)
-		if err != nil {
-			t.Logf("  Error getting rules: %s", err)
-			continue
-		}
-		t.Logf("  Has %d rules", len(rules))
-		for i, r := range rules {
-			if i < 3 { // Only show first 3 rules
-				t.Logf("    Rule %d: %s", i, r.Rule.Label)
-			}
-		}
-	}
-
 	matcher, err := plaintextmatcher.New(mr)
 	if err != nil {
 		t.Fatalf("plaintextmatcher.New: %s", err)
