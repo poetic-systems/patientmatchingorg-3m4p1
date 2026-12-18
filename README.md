@@ -65,12 +65,22 @@ name placeholders contain whitespace and punctuation.
   with one starred field sets that function on the starred component. A row
   with more than one starred field keeps an exact rule and adds one extra
   rule per starred field, so a single hit is fuzzy in only one field.
-- **Category 2** (Household + Individual rules).
 - **Identifier namespaces.** `legalId`, `memberId`, `subscriberId` and
   `identifier` are expected to carry their namespace in the value; how it is
   encoded belongs to the translation layer.
-- **Nicknames, all known names, and the generational suffix check** (§V.B).
-  The suffix is a demographic compared only when both records have it.
+- **Names (§V.B) are wired, with a provisional key convention.**
+  - *Generational suffix:* `suffix` (Patient.name.suffix), normalized with
+    `generationalsuffix`, is a RuleSet Constraint on Category 1 and on the
+    Category 2 individual stage. Differing suffixes veto a match; a suffix on
+    one side only does not.
+  - *Nicknames:* every row with `given` gets a `<label>|nicknames:given`
+    variant whose other fields are exact, so a nickname is that hit's one
+    non-exact field. A nickname matches the other record's given name only,
+    never one of its nicknames (core's `nicknames` alternative allows
+    nickname-to-nickname, which matches William to Robert through "bill").
+  - *All known names:* `given` and `family` also read `given.1` …
+    `given.3` (`KnownNameKey`, `MaxKnownNames`). This key convention belongs
+    to the translation layer and may change with it.
 
 ## License
 

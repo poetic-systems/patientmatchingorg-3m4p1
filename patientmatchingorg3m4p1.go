@@ -14,6 +14,7 @@ import (
 
 	_ "github.com/PortobelloAuth/go-opm-core/pkg/demographicalts/dameraulevenshtein"
 	_ "github.com/PortobelloAuth/go-opm-core/pkg/demographicalts/dateofbirthalts"
+	_ "github.com/PortobelloAuth/go-opm-core/pkg/demographicalts/nicknames"
 )
 
 // Version is the patientmatching.org specification version this module implements.
@@ -36,7 +37,40 @@ const (
 	SubscriberID = "subscriberId" // Coverage.subscriberId, with payer namespace
 	Identifier   = "identifier"   // Patient.identifier, namespace (system) bound
 	ZIP          = "zip"          // Patient.address.postalCode
+	Suffix       = "suffix"       // Patient.name.suffix (generational only)
 )
+
+// MaxKnownNames is how many names of one kind (given or family) a record may
+// carry for all-known-names matching (§V.B). The first is under the plain key
+// and the others under KnownNameKey(key, 1..MaxKnownNames-1). Every key is
+// hashed, so each extra name multiplies the hash count of the rules using it.
+const MaxKnownNames = 4
+
+// KnownNameKey returns the raw demographic key of the i-th known name for key
+// (Given or Family). Index 0 is the key itself, so a record with one name
+// needs nothing new: "given", "given.1", "given.2", and so on.
+//
+// This key convention is provisional. It belongs to the translation layer
+// (patientmatchingorg-3m4p1 #6), which has not been designed yet.
+func KnownNameKey(key string, i int) string {
+	if i == 0 {
+		return key
+	}
+	return fmt.Sprintf("%s.%d", key, i)
+}
+
+func knownNameKeys(key string) []string {
+	switch key {
+	case Given, Family:
+	default:
+		return []string{key}
+	}
+	keys := make([]string, MaxKnownNames)
+	for i := range keys {
+		keys[i] = KnownNameKey(key, i)
+	}
+	return keys
+}
 
 // normalizations lists, in order, how each demographic is normalized. A
 // "placeholder-" name is one of this module's placeholder lists; the rest are
@@ -59,15 +93,13 @@ var normalizations = map[string][]string{
 	SubscriberID: {"whitespace", "lowercase", "placeholder-subscriberid"},
 	Identifier:   {"whitespace", "lowercase"},
 	ZIP:          {"digits"},
+	Suffix:       {"generationalsuffix"},
 }
 
 // category1 is Table 2, Category 1 (Direct Match Rules), specification
 // section III.C. A trailing "*" marks a field that may be fuzzy. Rule 29 was
 // removed in v3.4.1 and its ID is retired.
-var category1 = []struct {
-	id     string
-	fields string
-}{
+var category1 = []struct{ id, fields string }{
 	{"01", "given* family* birthDate* line*"},
 	{"02", "given family* birthDate* phone"},
 	{"03", "given* family* birthDate* email"},
@@ -123,51 +155,140 @@ func New() (*rules.RuleSet, error) {
 	if err != nil {
 		return nil, err
 	}
+	nickAlt, err := nicknamesToGiven()
+	if err != nil {
+		return nil, err
+	}
+	alts := fieldAlternatives{name: nameAlt, dob: dobAlt, nick: nickAlt}
 
-	rs := &rules.RuleSet{Rules: make([]rules.Rule, 0, len(category1))}
-	for _, r := range category1 {
+	ruleList, err := rowRules(category1, seqs, alts)
+	if err != nil {
+		return nil, err
+	}
+	return &rules.RuleSet{
+		Rules:       ruleList,
+		Constraints: []rules.Rule{suffixConstraint(seqs)},
+	}, nil
+}
+
+// rowRules turns specification rows into Rules. Each Rule is labeled with its
+// fields joined by "-", keeping the "*" fuzzy marker. componentmatcher matches
+// every component through its alternatives at once, so one starred field can
+// carry Alternatives on the rule itself. Two or more starred fields stay exact
+// on that rule, and each starred field gets its own extra rule labeled
+// "<label>|fuzzy:<key>", so a hit is fuzzy in only one field. Rows with a
+// given name also get a nickname variant (see nicknameRules).
+func rowRules(rows []struct{ id, fields string }, seqs map[string]*normalization.NormalizationSequence, alts fieldAlternatives) ([]rules.Rule, error) {
+	out := make([]rules.Rule, 0, len(rows))
+	for _, r := range rows {
 		names := strings.Fields(r.fields)
 		label := strings.Join(names, "-")
 		starred := starredKeys(names)
-		// componentmatcher matches every component through its alternatives at
-		// once. One starred field can carry Alternatives on the rule itself.
-		// Two or more starred fields stay exact on that rule, and each starred
-		// field gets its own extra rule so a hit is fuzzy in only one field.
 		if len(starred) <= 1 {
 			fuzzyKey := ""
 			if len(starred) == 1 {
 				fuzzyKey = starred[0]
 			}
-			components, err := ruleComponents(r.id, names, seqs, fuzzyKey, nameAlt, dobAlt)
+			components, err := ruleComponents(r.id, names, seqs, fuzzyKey, alts)
 			if err != nil {
 				return nil, err
 			}
-			rs.Rules = append(rs.Rules, rules.Rule{
-				Label:      label,
-				Components: components,
-			})
+			out = append(out, rules.Rule{Label: label, Components: components})
 			continue
 		}
-		exact, err := ruleComponents(r.id, names, seqs, "", nameAlt, dobAlt)
+		exact, err := ruleComponents(r.id, names, seqs, "", alts)
 		if err != nil {
 			return nil, err
 		}
-		rs.Rules = append(rs.Rules, rules.Rule{
-			Label:      label,
-			Components: exact,
-		})
+		out = append(out, rules.Rule{Label: label, Components: exact})
 		for _, key := range starred {
-			components, err := ruleComponents(r.id, names, seqs, key, nameAlt, dobAlt)
+			components, err := ruleComponents(r.id, names, seqs, key, alts)
 			if err != nil {
 				return nil, err
 			}
-			rs.Rules = append(rs.Rules, rules.Rule{
-				Label:      label + "|fuzzy:" + key,
-				Components: components,
-			})
+			out = append(out, rules.Rule{Label: label + "|fuzzy:" + key, Components: components})
 		}
 	}
-	return rs, nil
+	nicks, err := nicknameRules(rows, seqs, alts)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, nicks...), nil
+}
+
+// fieldAlternatives holds the alternatives functions a component may use.
+type fieldAlternatives struct {
+	name, dob, nick demographicalts.DemographicAlternativesFn
+}
+
+// nickKey marks the nickname variant of a rule in ruleComponents. It is not a
+// demographic key.
+const nickKey = "nicknames:" + Given
+
+// nicknameRules adds, for every row that has a given name, a variant labeled
+// "<label>|nicknames:given" whose given name may match through a nickname
+// (§V.B) and whose other fields are exact. A nickname counts as that hit's
+// one non-exact field, so it never combines with an edit-distance or ±1 day
+// alternative.
+func nicknameRules(rows []struct{ id, fields string }, seqs map[string]*normalization.NormalizationSequence, alts fieldAlternatives) ([]rules.Rule, error) {
+	out := make([]rules.Rule, 0)
+	for _, r := range rows {
+		names := strings.Fields(r.fields)
+		hasGiven := false
+		for _, n := range names {
+			if strings.TrimSuffix(n, "*") == Given {
+				hasGiven = true
+			}
+		}
+		if !hasGiven {
+			continue
+		}
+		components, err := ruleComponents(r.id, names, seqs, nickKey, alts)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rules.Rule{
+			Label:      strings.Join(names, "-") + "|" + nickKey,
+			Components: components,
+		})
+	}
+	return out, nil
+}
+
+// nicknamesToGiven wraps go-opm-core's "nicknames" alternatives so that a
+// nickname may match only the other record's given name, never one of its
+// nicknames. Core sets MayMatch to both labels, which lets two different names
+// that share a nickname match each other: William and Robert both list
+// "bill". The spec's nickname match is name-to-nickname, not
+// nickname-to-nickname.
+func nicknamesToGiven() (demographicalts.DemographicAlternativesFn, error) {
+	core, err := demographicalts.New("nicknames")
+	if err != nil {
+		return nil, err
+	}
+	return func(dv, baselabel string, l int) []demographicalts.DemographicAlternative {
+		alts := core(dv, baselabel, l)
+		for i := range alts {
+			if alts[i].Label != baselabel {
+				alts[i].MayMatch = []string{baselabel}
+			}
+		}
+		return alts
+	}, nil
+}
+
+// suffixConstraint is the generational suffix check (§V.B). A Constraint
+// vetoes a match only when both records have a suffix and they differ, so a
+// record without one still matches. "Jr." and "JR" normalize to the same value.
+func suffixConstraint(seqs map[string]*normalization.NormalizationSequence) rules.Rule {
+	return rules.Rule{
+		Label: Suffix,
+		Components: []rules.RuleDemographic{{
+			Label:          Suffix,
+			Keys:           []string{Suffix},
+			Normalizations: seqs[Suffix],
+		}},
+	}
 }
 
 func starredKeys(names []string) []string {
@@ -180,7 +301,7 @@ func starredKeys(names []string) []string {
 	return starred
 }
 
-func ruleComponents(ruleID string, names []string, seqs map[string]*normalization.NormalizationSequence, fuzzyKey string, nameAlt, dobAlt demographicalts.DemographicAlternativesFn) ([]rules.RuleDemographic, error) {
+func ruleComponents(ruleID string, names []string, seqs map[string]*normalization.NormalizationSequence, fuzzyKey string, alts fieldAlternatives) ([]rules.RuleDemographic, error) {
 	components := make([]rules.RuleDemographic, 0, len(names))
 	for _, n := range names {
 		k := strings.TrimSuffix(n, "*")
@@ -189,19 +310,21 @@ func ruleComponents(ruleID string, names []string, seqs map[string]*normalizatio
 			return nil, fmt.Errorf("rule %s: unknown demographic %s", ruleID, k)
 		}
 		var alt demographicalts.DemographicAlternativesFn
-		if k == fuzzyKey {
+		if fuzzyKey == nickKey && k == Given {
+			alt = alts.nick
+		} else if k == fuzzyKey {
 			switch k {
 			case Given, Family, Line:
-				alt = nameAlt
+				alt = alts.name
 			case BirthDate:
-				alt = dobAlt
+				alt = alts.dob
 			default:
 				return nil, fmt.Errorf("rule %s: no fuzzy alternative for %s", ruleID, k)
 			}
 		}
 		components = append(components, rules.RuleDemographic{
 			Label:          k,
-			Keys:           []string{k},
+			Keys:           knownNameKeys(k),
 			Normalizations: seq,
 			Alternatives:   alt,
 		})
@@ -293,13 +416,18 @@ func NewCategory2() (*matchingrules.MatchingRules, error) {
 	if err != nil {
 		return nil, err
 	}
+	nickAlt, err := nicknamesToGiven()
+	if err != nil {
+		return nil, err
+	}
+	alts := fieldAlternatives{name: nameAlt, dob: dobAlt, nick: nickAlt}
 
 	// Build household stage rules from Table 2-H.
 	householdRules := make([]rules.Rule, 0, len(category2Household))
 	for _, h := range category2Household {
 		names := strings.Fields(h.fields)
 		label := strings.Join(names, "-")
-		components, err := ruleComponents(h.id, names, seqs, "", nameAlt, dobAlt)
+		components, err := ruleComponents(h.id, names, seqs, "", alts)
 		if err != nil {
 			return nil, err
 		}
@@ -352,7 +480,10 @@ func NewCategory2() (*matchingrules.MatchingRules, error) {
 		{
 			Name:     "individual",
 			Requires: []string{"household"},
-			Rules:    rules.RuleSet{Rules: individualRules},
+			Rules: rules.RuleSet{
+				Rules:       individualRules,
+				Constraints: []rules.Rule{suffixConstraint(seqs)},
+			},
 		},
 	})
 }
