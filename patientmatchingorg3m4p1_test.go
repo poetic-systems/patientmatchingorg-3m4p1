@@ -10,6 +10,7 @@ import (
 
 	goopmcore "github.com/PortobelloAuth/go-opm-core"
 	"github.com/PortobelloAuth/go-opm-core/pkg/match"
+	"github.com/PortobelloAuth/go-opm-core/pkg/match/matchingrules"
 	"github.com/PortobelloAuth/go-opm-core/pkg/normalization"
 	"github.com/PortobelloAuth/go-opm-core/pkg/rules"
 )
@@ -105,17 +106,17 @@ func TestNew(t *testing.T) {
 			t.Fatalf("rule %s: %d components, want %d", row.id, len(orig.Components), len(names))
 		}
 		for j, c := range orig.Components {
-			if want := strings.TrimSuffix(names[j], "*"); c.Key != want {
-				t.Errorf("rule %s: component %d key %q, want %q", row.id, j, c.Key, want)
+			if want := strings.TrimSuffix(names[j], "*"); c.Keys[0] != want {
+				t.Errorf("rule %s: component %d key %q, want %q", row.id, j, c.Keys[0], want)
 			}
 			if c.Normalizations == nil || len(c.Normalizations.Seq) == 0 {
-				t.Errorf("rule %s: %s has no normalizations", row.id, c.Key)
+				t.Errorf("rule %s: %s has no normalizations", row.id, c.Keys[0])
 			}
 		}
 		if len(starred) >= 2 {
 			for _, c := range orig.Components {
 				if c.Alternatives != nil {
-					t.Errorf("rule %s: exact rule sets Alternatives on %s", row.id, c.Key)
+					t.Errorf("rule %s: exact rule sets Alternatives on %s", row.id, c.Keys[0])
 				}
 			}
 			for _, key := range starred {
@@ -135,7 +136,7 @@ func TestNew(t *testing.T) {
 		}
 		for _, c := range orig.Components {
 			if c.Alternatives != nil {
-				t.Errorf("rule %s: unstarred rule sets Alternatives on %s", row.id, c.Key)
+				t.Errorf("rule %s: unstarred rule sets Alternatives on %s", row.id, c.Keys[0])
 			}
 		}
 	}
@@ -149,8 +150,8 @@ func assertOneAlternative(t *testing.T, label string, components []rules.RuleDem
 			continue
 		}
 		set++
-		if c.Key != key {
-			t.Errorf("%s: Alternatives on %s, want %s", label, c.Key, key)
+		if c.Keys[0] != key {
+			t.Errorf("%s: Alternatives on %s, want %s", label, c.Keys[0], key)
 		}
 	}
 	if set != 1 {
@@ -166,7 +167,7 @@ func TestNormalizations(t *testing.T) {
 	seqs := make(map[string]*normalization.NormalizationSequence)
 	for _, r := range rs.Rules {
 		for _, c := range r.Components {
-			seqs[c.Key] = c.Normalizations
+			seqs[c.Keys[0]] = c.Normalizations
 		}
 	}
 	tests := []struct {
@@ -220,7 +221,7 @@ func TestUnavailable(t *testing.T) {
 	seqs := make(map[string]*normalization.NormalizationSequence)
 	for _, r := range rs.Rules {
 		for _, c := range r.Components {
-			seqs[c.Key] = c.Normalizations
+			seqs[c.Keys[0]] = c.Normalizations
 		}
 	}
 	for _, tc := range []struct{ key, in string }{
@@ -246,7 +247,7 @@ func TestDOBPlaceholder(t *testing.T) {
 	}
 	for _, r := range rs.Rules {
 		for _, c := range r.Components {
-			if c.Key != BirthDate {
+			if c.Keys[0] != BirthDate {
 				continue
 			}
 			for _, in := range []string{"01/01/2000", "20000101", "2000-01-01"} {
@@ -307,7 +308,11 @@ func TestPlaintextMatch(t *testing.T) {
 		if left == nil {
 			left = a
 		}
-		got, err := goopmcore.PlaintextMatch(&match.Demographics{Raw: left}, &match.Demographics{Raw: tc.b}, rs)
+		mr, err := matchingrules.New([]matchingrules.Stage{{Name: "direct", Rules: *rs}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := goopmcore.PlaintextMatch(&match.Demographics{Raw: left}, &match.Demographics{Raw: tc.b}, mr)
 		if err != nil {
 			t.Errorf("%s: %v", tc.name, err)
 			continue

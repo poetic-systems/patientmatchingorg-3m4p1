@@ -3,8 +3,8 @@ module github.com/poetic-systems/patientmatchingorg-3m4p1
 go 1.26.0
 
 require (
-	github.com/PortobelloAuth/go-opm-core v0.0.0-20261208005447-474bd8547fcb
-	golang.org/x/text v0.41.0
+	github.com/PortobelloAuth/go-opm-core v0.0.0-20261218064258-010aee0f3301
+	golang.org/x/text v0.44.0
 )
 
 require (
@@ -17,8 +17,8 @@ require (
 	github.com/nyaruka/phonenumbers v1.8.1 // indirect
 	github.com/poetic-systems/addresstables v0.1.0-alpha.0 // indirect
 	github.com/poetic-systems/zipcity v0.1.0-alpha.3 // indirect
-	golang.org/x/crypto v0.53.0 // indirect
-	golang.org/x/sys v0.46.0 // indirect
+	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
 	lukechampine.com/blake3 v1.4.1 // indirect
 )

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/PortobelloAuth/go-opm-core/pkg/demographicalts"
+	"github.com/PortobelloAuth/go-opm-core/pkg/match/matchingrules"
 	"github.com/PortobelloAuth/go-opm-core/pkg/normalization"
 	"github.com/PortobelloAuth/go-opm-core/pkg/normalization/placeholder"
 	"github.com/PortobelloAuth/go-opm-core/pkg/rules"
@@ -34,6 +35,7 @@ const (
 	MemberID     = "memberId"     // Member ID, with payer namespace
 	SubscriberID = "subscriberId" // Coverage.subscriberId, with payer namespace
 	Identifier   = "identifier"   // Patient.identifier, namespace (system) bound
+	ZIP          = "zip"          // Patient.address.postalCode
 )
 
 // normalizations lists, in order, how each demographic is normalized. A
@@ -56,6 +58,7 @@ var normalizations = map[string][]string{
 	MemberID:     {"whitespace", "lowercase", "placeholder-subscriberid"},
 	SubscriberID: {"whitespace", "lowercase", "placeholder-subscriberid"},
 	Identifier:   {"whitespace", "lowercase"},
+	ZIP:          {"digits"},
 }
 
 // category1 is Table 2, Category 1 (Direct Match Rules), specification
@@ -198,7 +201,7 @@ func ruleComponents(ruleID string, names []string, seqs map[string]*normalizatio
 		}
 		components = append(components, rules.RuleDemographic{
 			Label:          k,
-			Key:            k,
+			Keys:           []string{k},
 			Normalizations: seq,
 			Alternatives:   alt,
 		})
@@ -222,4 +225,116 @@ func newSequence(names []string) (*normalization.NormalizationSequence, error) {
 		seq.Seq = append(seq.Seq, norm)
 	}
 	return seq, nil
+}
+
+// category2Household is Table 2-H (Household tier), specification section III.C.2.
+// Each row pairs two household-level fields. Last Name may be added as non-scored
+// corroboration but does not change the probability.
+var category2Household = []struct {
+	id     string
+	fields string
+}{
+	{"H-01", "ssnLast4 phone"},
+	{"H-02", "ssnLast4 email"},
+	{"H-03", "ssnLast4 line"},
+	{"H-04", "itinLast4 phone"},
+	{"H-05", "itinLast4 email"},
+	{"H-06", "itinLast4 line"},
+	{"H-07", "subscriberId phone"},
+	{"H-08", "subscriberId email"},
+	{"H-09", "subscriberId line"},
+	{"H-10", "phone email"},
+	{"H-11", "ssnLast4 subscriberId"},
+	{"H-12", "phone zip"},
+	{"H-13", "email zip"},
+	{"H-14", "phone line"},
+}
+
+// NewCategory2 returns the Category 2 (Household + Individual) matching rules
+// of the patientmatching.org specification v3.4.1, section III.C.2–C.5.
+//
+// Category 2 is a two-step process:
+//  1. Household match (Table 2-H): narrow candidates to those sharing household-level fields
+//  2. Individual match (Table 2-I): within that household, identify the individual by First Name + DOB
+//
+// The returned MatchingRules has two stages: "household" and "individual". The
+// individual stage requires the household stage, so a person match needs both.
+//
+// Fuzzy matching: First Name may be Damerau-Levenshtein distance 1 when length ≥ 5;
+// DOB may be ±1 calendar day. A hit is fuzzy in only one field (the spec's
+// "one starred field per rule" constraint).
+func NewCategory2() (*matchingrules.MatchingRules, error) {
+	seqs := make(map[string]*normalization.NormalizationSequence, len(normalizations))
+	for k, names := range normalizations {
+		seq, err := newSequence(names)
+		if err != nil {
+			return nil, fmt.Errorf("normalizations for %s: %w", k, err)
+		}
+		seqs[k] = seq
+	}
+
+	nameAlt, err := demographicalts.New("dameraulevenshtein-1-5")
+	if err != nil {
+		return nil, err
+	}
+	dobAlt, err := demographicalts.New("dateofbirth")
+	if err != nil {
+		return nil, err
+	}
+
+	// Build household stage rules from Table 2-H.
+	householdRules := make([]rules.Rule, 0, len(category2Household))
+	for _, h := range category2Household {
+		names := strings.Fields(h.fields)
+		label := strings.Join(names, "-")
+		components, err := ruleComponents(h.id, names, seqs, "", nameAlt, dobAlt)
+		if err != nil {
+			return nil, err
+		}
+		householdRules = append(householdRules, rules.Rule{
+			Label:      label,
+			Components: components,
+		})
+	}
+
+	// Build individual stage rules from Table 2-I row I-01.
+	// I-01: First Name + DOB. Fuzzy in only one field per rule.
+	// Rule 1: exact given + exact birthDate (baseline)
+	// Rule 2: fuzzy given + exact birthDate (I-01|fuzzy:given)
+	// Rule 3: exact given + fuzzy birthDate (I-01|fuzzy:birthDate)
+	individualRules := []rules.Rule{
+		{
+			Label: "given-birthDate",
+			Components: []rules.RuleDemographic{
+				{Label: Given, Keys: []string{Given}, Normalizations: seqs[Given]},
+				{Label: BirthDate, Keys: []string{BirthDate}, Normalizations: seqs[BirthDate]},
+			},
+		},
+		{
+			Label: "given-birthDate|fuzzy:given",
+			Components: []rules.RuleDemographic{
+				{Label: Given, Keys: []string{Given}, Normalizations: seqs[Given], Alternatives: nameAlt},
+				{Label: BirthDate, Keys: []string{BirthDate}, Normalizations: seqs[BirthDate]},
+			},
+		},
+		{
+			Label: "given-birthDate|fuzzy:birthDate",
+			Components: []rules.RuleDemographic{
+				{Label: Given, Keys: []string{Given}, Normalizations: seqs[Given]},
+				{Label: BirthDate, Keys: []string{BirthDate}, Normalizations: seqs[BirthDate], Alternatives: dobAlt},
+			},
+		},
+	}
+
+	return matchingrules.New([]matchingrules.Stage{
+		{
+			Name:  "household",
+			Rules: rules.RuleSet{Rules: householdRules},
+		},
+		{
+			Name:     "individual",
+			Requires: []string{"household"},
+			Rules:    rules.RuleSet{Rules: individualRules},
+		},
+	})
 }
