@@ -16,6 +16,7 @@ require (
 	github.com/klauspost/cpuid/v2 v2.0.9 // indirect
 	github.com/nyaruka/phonenumbers v1.8.1 // indirect
 	github.com/poetic-systems/addresstables v0.1.0-alpha.0 // indirect
+	github.com/poetic-systems/nicknames v0.1.0-alpha.0 // indirect
 	github.com/poetic-systems/zipcity v0.1.0-alpha.3 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
