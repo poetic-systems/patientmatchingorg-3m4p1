@@ -230,6 +230,14 @@ func newSequence(names []string) (*normalization.NormalizationSequence, error) {
 // category2Household is Table 2-H (Household tier), specification section III.C.2.
 // Each row pairs two household-level fields. Last Name may be added as non-scored
 // corroboration but does not change the probability.
+//
+// All 14 rows are wired. Section III.C.4 names eight combined rules, but
+// III.C.5 states "Any Household row may in principle be paired with any
+// Individual row, subject to the gating conditions already noted in Table 2-I —
+// implementers are not limited to combinations this proposal happens to name."
+// I-01 carries no household-row gate, and every row clears the 2e-12 product
+// bar paired with I-01; the weakest, H-11 (1e-8) with fuzzy I-01 (3e-6), is
+// 3e-14.
 var category2Household = []struct {
 	id     string
 	fields string
@@ -261,8 +269,12 @@ var category2Household = []struct {
 // individual stage requires the household stage, so a person match needs both.
 //
 // Fuzzy matching: First Name may be Damerau-Levenshtein distance 1 when length ≥ 5;
-// DOB may be ±1 calendar day. A hit is fuzzy in only one field (the spec's
-// "one starred field per rule" constraint).
+// DOB may be ±1 calendar day. A hit is fuzzy in only one field. v3.4.1 §V.E
+// states no per-combination cap, and its Table 2 never expressly allows more
+// than one fuzzy field; CMS v3.2.2 §III.C capped it — "Unless Table 2
+// expressly states otherwise, no more than one field in a qualifying
+// combination may be satisfied by fuzzy comparison." This package takes that
+// stricter reading: a conservative subset of the permissive match set.
 func NewCategory2() (*matchingrules.MatchingRules, error) {
 	seqs := make(map[string]*normalization.NormalizationSequence, len(normalizations))
 	for k, names := range normalizations {
@@ -302,6 +314,12 @@ func NewCategory2() (*matchingrules.MatchingRules, error) {
 	// Rule 1: exact given + exact birthDate (baseline)
 	// Rule 2: fuzzy given + exact birthDate (I-01|fuzzy:given)
 	// Rule 3: exact given + fuzzy birthDate (I-01|fuzzy:birthDate)
+	//
+	// Caveat: §III.C.7 requires First Name to be compared exactly, not fuzzily,
+	// whenever the household tier resolves to more than one candidate sharing an
+	// identical DOB (Table 2-I's I-01 gating column says the same). That is a
+	// resolution-time condition the rule set cannot express; downstream matching
+	// must enforce it when selecting among household candidates.
 	individualRules := []rules.Rule{
 		{
 			Label: "given-birthDate",
