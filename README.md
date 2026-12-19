@@ -78,6 +78,8 @@ name placeholders contain whitespace and punctuation.
     non-exact field. A nickname matches the other record's given name only,
     never one of its nicknames (core's `nicknames` alternative allows
     nickname-to-nickname, which matches William to Robert through "bill").
+    §V.B does not specify the direction; name-to-nickname is this package's
+    choice, the narrower of the two readings.
   - *All known names:* `given` and `family` also read `given.1` …
     `given.3` (`KnownNameKey`, `MaxKnownNames`). This key convention belongs
     to the translation layer and may change with it.

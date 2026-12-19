@@ -259,8 +259,8 @@ func nicknameRules(rows []struct{ id, fields string }, seqs map[string]*normaliz
 // nickname may match only the other record's given name, never one of its
 // nicknames. Core sets MayMatch to both labels, which lets two different names
 // that share a nickname match each other: William and Robert both list
-// "bill". The spec's nickname match is name-to-nickname, not
-// nickname-to-nickname.
+// "bill". Spec v3.4.1 §V.B does not say which direction a nickname match
+// runs; this package chooses name-to-nickname as the narrower reading.
 func nicknamesToGiven() (demographicalts.DemographicAlternativesFn, error) {
 	core, err := demographicalts.New("nicknames")
 	if err != nil {
