@@ -3,8 +3,8 @@ package patientmatchingorg3m4p1_test
 import (
 	"testing"
 
-	"github.com/PortobelloAuth/go-opm-core/pkg/match"
-	"github.com/PortobelloAuth/go-opm-core/pkg/match/matcher/plaintextmatcher"
+	"github.com/poetic-systems/poem-core/pkg/match"
+	"github.com/poetic-systems/poem-core/pkg/match/matcher/plaintextmatcher"
 	"github.com/poetic-systems/patientmatchingorg-3m4p1"
 )
 

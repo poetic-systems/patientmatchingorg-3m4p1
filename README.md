@@ -2,7 +2,7 @@
 
 The [patientmatching.org](https://patientmatching.org/) specification
 **v3.4.1** matching rules as a
-[go-opm-core](https://github.com/PortobelloAuth/go-opm-core) `*rules.RuleSet`.
+[go-opm-core](https://github.com/poetic-systems/poem-core) `*rules.RuleSet`.
 
 The module is named for the specification version it implements: `3m4p1` is
 major `3`, minor (`m`) `4`, patch (`p`) `1`. Each supported specification

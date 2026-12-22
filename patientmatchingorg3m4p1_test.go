@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	goopmcore "github.com/PortobelloAuth/go-opm-core"
-	"github.com/PortobelloAuth/go-opm-core/pkg/match"
-	"github.com/PortobelloAuth/go-opm-core/pkg/match/matchingrules"
-	"github.com/PortobelloAuth/go-opm-core/pkg/normalization"
-	"github.com/PortobelloAuth/go-opm-core/pkg/rules"
+	goopmcore "github.com/poetic-systems/poem-core"
+	"github.com/poetic-systems/poem-core/pkg/match"
+	"github.com/poetic-systems/poem-core/pkg/match/matchingrules"
+	"github.com/poetic-systems/poem-core/pkg/normalization"
+	"github.com/poetic-systems/poem-core/pkg/rules"
 )
 
 // specKeys maps the field names used in Table 2 to demographic keys.
