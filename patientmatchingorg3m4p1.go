@@ -6,15 +6,15 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/PortobelloAuth/go-opm-core/pkg/demographicalts"
-	"github.com/PortobelloAuth/go-opm-core/pkg/match/matchingrules"
-	"github.com/PortobelloAuth/go-opm-core/pkg/normalization"
-	"github.com/PortobelloAuth/go-opm-core/pkg/normalization/placeholder"
-	"github.com/PortobelloAuth/go-opm-core/pkg/rules"
+	"github.com/poetic-systems/poem-core/pkg/demographicalts"
+	"github.com/poetic-systems/poem-core/pkg/match/matchingrules"
+	"github.com/poetic-systems/poem-core/pkg/normalization"
+	"github.com/poetic-systems/poem-core/pkg/normalization/placeholder"
+	"github.com/poetic-systems/poem-core/pkg/rules"
 
-	_ "github.com/PortobelloAuth/go-opm-core/pkg/demographicalts/dameraulevenshtein"
-	_ "github.com/PortobelloAuth/go-opm-core/pkg/demographicalts/dateofbirthalts"
-	_ "github.com/PortobelloAuth/go-opm-core/pkg/demographicalts/nicknames"
+	_ "github.com/poetic-systems/poem-core/pkg/demographicalts/dameraulevenshtein"
+	_ "github.com/poetic-systems/poem-core/pkg/demographicalts/dateofbirthalts"
+	_ "github.com/poetic-systems/poem-core/pkg/demographicalts/nicknames"
 )
 
 // Version is the patientmatching.org specification version this module implements.

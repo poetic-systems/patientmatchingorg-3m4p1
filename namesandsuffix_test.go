@@ -4,9 +4,9 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/PortobelloAuth/go-opm-core/pkg/match"
-	"github.com/PortobelloAuth/go-opm-core/pkg/match/matcher/plaintextmatcher"
-	"github.com/PortobelloAuth/go-opm-core/pkg/match/matchingrules"
+	"github.com/poetic-systems/poem-core/pkg/match"
+	"github.com/poetic-systems/poem-core/pkg/match/matcher/plaintextmatcher"
+	"github.com/poetic-systems/poem-core/pkg/match/matchingrules"
 	"github.com/poetic-systems/patientmatchingorg-3m4p1"
 )
 

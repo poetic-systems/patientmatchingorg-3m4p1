@@ -1,9 +1,3 @@
-github.com/PortobelloAuth/go-opm-core v0.0.0-20261218064258-010aee0f3301 h1:7aCelfMw86nIWTB7uTiBcgAoSD18SEMaOMX7jGky1To=
-github.com/PortobelloAuth/go-opm-core v0.0.0-20261218064258-010aee0f3301/go.mod h1:Paa6JTYW8wqaFDWUPdfMHnxRHKnIGjZrxoWQNCwgU0k=
-github.com/PortobelloAuth/go-opm-core v0.0.0-20261218200830-a163483d1675 h1:VLwcmrPjHEAXORP6aWY7xs6AO1T6sTZqEYDfhckeMgM=
-github.com/PortobelloAuth/go-opm-core v0.0.0-20261218200830-a163483d1675/go.mod h1:Paa6JTYW8wqaFDWUPdfMHnxRHKnIGjZrxoWQNCwgU0k=
-github.com/PortobelloAuth/go-projectusat v0.1.0-alpha.4 h1:wSYWDXSON1ouKW9O4wLziNZKUQu++M7+oaU0FkL66eY=
-github.com/PortobelloAuth/go-projectusat v0.1.0-alpha.4/go.mod h1:mC/EtS+g1aAY+QE6zV8xK11chh+Kwr6RRNPW7jvuV1s=
 github.com/anyascii/go v0.3.3 h1:A3BhW92hXPYPb8Y1+zLOip8xjSxNcdl1FaxzTmFxrhs=
 github.com/anyascii/go v0.3.3/go.mod h1:HDvbMmSpqJyIe+xtSkHmAYTjc8PzvO3l1Jmgx/IFUPs=
 github.com/bits-and-blooms/bitset v1.24.2/go.mod h1:7hO7Gc7Pp1vODcmWvKMRA9BNmbv6a/7QIWpPxHddWR8=
@@ -25,10 +19,14 @@ github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZb
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/poetic-systems/addresstables v0.1.0-alpha.0 h1:bsPfgfImKRoTXjUO9pzy+p2ENsQiCDne5x2RKactNAc=
 github.com/poetic-systems/addresstables v0.1.0-alpha.0/go.mod h1:0+0MslI2VD30//JsNgvjPLz04GiV6YEsFE2pni512Fs=
+github.com/poetic-systems/go-projectusat v0.1.0-alpha.6 h1:6R0MX04irIEKnCB/jHLmDCdAqzG6LvuSlxeTR3Ac5i8=
+github.com/poetic-systems/go-projectusat v0.1.0-alpha.6/go.mod h1:m7aVvV0QTqzcQc+OgulRxbKL9gcBQ8y5qidIt9e61XI=
 github.com/poetic-systems/nicknames v0.1.0-alpha.0 h1:lNwTTxwgrKZ4qVR1pUnlz4wBvO2qQ8UMf3D/dZexfMc=
 github.com/poetic-systems/nicknames v0.1.0-alpha.0/go.mod h1:qv4bgdH3X/N1bTLs0NWuhBNzFIvRGmoH+TqSXiwTcrg=
-github.com/poetic-systems/zipcity v0.1.0-alpha.3 h1:D5Vq1x1sOXCBx4p5GIVmNN2cPh7xaSLjqTEwdCoFfB8=
-github.com/poetic-systems/zipcity v0.1.0-alpha.3/go.mod h1:wqkYtdCgWdJftdXLN8nk9EOOdyCo07sQ0068a53Kpdo=
+github.com/poetic-systems/poem-core v0.0.0-20261222042533-f3fcb7b782bb h1:dycaWJZ8QwBnflbEimukZmvkkXFt04BUS5Y+DedE6Zw=
+github.com/poetic-systems/poem-core v0.0.0-20261222042533-f3fcb7b782bb/go.mod h1:NrUj55jNYMedFBHmmH8Q2izV2mHxdlVLAWx0rVcb8wg=
+github.com/poetic-systems/zipcity v0.1.0-alpha.4 h1:J+VIvvddeyfhFFUBV3jO5qTax+Gnol3W1wdswhVu3DY=
+github.com/poetic-systems/zipcity v0.1.0-alpha.4/go.mod h1:lcpHA4wvg/T2lKL4SwObWWquT6mVTu8a8caO9r2xkz4=
 github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 github.com/twmb/murmur3 v1.1.8 h1:8Yt9taO/WN3l08xErzjeschgZU2QSrwm1kclYq+0aRg=
