@@ -3,15 +3,15 @@ package patientmatchingorg3m4p1_test
 import (
 	"testing"
 
+	"github.com/poetic-systems/patientmatchingorg-3m4p1"
 	"github.com/poetic-systems/poem-core/pkg/match"
 	"github.com/poetic-systems/poem-core/pkg/match/matcher/plaintextmatcher"
-	"github.com/poetic-systems/patientmatchingorg-3m4p1"
 )
 
 func TestCategory2HouseholdThenIndividual(t *testing.T) {
-	mr, err := patientmatchingorg3m4p1.NewCategory2()
+	mr, err := patientmatchingorg3m4p1.New()
 	if err != nil {
-		t.Fatalf("NewCategory2: %s", err)
+		t.Fatalf("New: %s", err)
 	}
 
 	matcher, err := plaintextmatcher.New(mr)
@@ -99,9 +99,9 @@ func TestCategory2HouseholdThenIndividual(t *testing.T) {
 }
 
 func TestCategory2HouseholdOnly(t *testing.T) {
-	mr, err := patientmatchingorg3m4p1.NewCategory2()
+	mr, err := patientmatchingorg3m4p1.New()
 	if err != nil {
-		t.Fatalf("NewCategory2: %s", err)
+		t.Fatalf("New: %s", err)
 	}
 
 	matcher, err := plaintextmatcher.New(mr)

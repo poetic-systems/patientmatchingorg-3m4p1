@@ -2,7 +2,7 @@
 
 The [patientmatching.org](https://patientmatching.org/) specification
 **v3.4.1** matching rules as a
-[poem-core](https://github.com/poetic-systems/poem-core) `*rules.RuleSet`.
+[poem-core](https://github.com/poetic-systems/poem-core) `*matchingrules.MatchingRules`.
 
 The module is named for the specification version it implements: `3m4p1` is
 major `3`, minor (`m`) `4`, patch (`p`) `1`. Each supported specification
@@ -12,11 +12,12 @@ specification's.
 ## Usage
 
 ```go
-rs, err := patientmatchingorg3m4p1.New() // *rules.RuleSet
+mr, err := patientmatchingorg3m4p1.New() // *matchingrules.MatchingRules
 ```
 
-`New` returns the 29 Category 1 (Direct Match) rules of Table 2, specification
-section III.C. Rule 29 was removed in v3.4.1; its ID is retired. The rule table
+`New` returns three stages. `category1` holds the 29 Category 1 (Direct Match)
+rules of Table 2, specification section III.C. `household` and `individual`
+are the two-step Category 2 match (`individual` requires `household`). Rule 29 was removed in v3.4.1; its ID is retired. The rule table
 is tested against the specification's machine-readable Table 2
 (`testdata/spec-v3-4-1-table-2-category-1.json`, from
 [Table 2 Downloads](https://patientmatching.org/docs/table-2-downloads)).

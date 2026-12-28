@@ -4,19 +4,24 @@ import (
 	"maps"
 	"testing"
 
+	"github.com/poetic-systems/patientmatchingorg-3m4p1"
 	"github.com/poetic-systems/poem-core/pkg/match"
 	"github.com/poetic-systems/poem-core/pkg/match/matcher/plaintextmatcher"
 	"github.com/poetic-systems/poem-core/pkg/match/matchingrules"
-	"github.com/poetic-systems/patientmatchingorg-3m4p1"
 )
 
 func category1Matcher(t *testing.T) match.Matcher {
 	t.Helper()
-	rs, err := patientmatchingorg3m4p1.New()
+	all, err := patientmatchingorg3m4p1.New()
 	if err != nil {
 		t.Fatalf("New: %s", err)
 	}
-	mr, err := matchingrules.New([]matchingrules.Stage{{Name: "category1", Rules: *rs}})
+	var mr *matchingrules.MatchingRules
+	for _, s := range all.Stages() {
+		if s.Name == "category1" {
+			mr, err = matchingrules.New([]matchingrules.Stage{s})
+		}
+	}
 	if err != nil {
 		t.Fatalf("matchingrules.New: %s", err)
 	}
@@ -29,9 +34,9 @@ func category1Matcher(t *testing.T) match.Matcher {
 
 func category2Matcher(t *testing.T) match.Matcher {
 	t.Helper()
-	mr, err := patientmatchingorg3m4p1.NewCategory2()
+	mr, err := patientmatchingorg3m4p1.New()
 	if err != nil {
-		t.Fatalf("NewCategory2: %s", err)
+		t.Fatalf("New: %s", err)
 	}
 	m, err := plaintextmatcher.New(mr)
 	if err != nil {

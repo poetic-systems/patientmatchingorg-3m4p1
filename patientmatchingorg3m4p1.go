@@ -131,11 +131,27 @@ var category1 = []struct{ id, fields string }{
 	{"30", "family* birthDate phone"},
 }
 
-// New returns the Category 1 rules of the patientmatching.org specification
-// v3.4.1. Each Rule is labeled with its fields joined by "-", keeping the "*"
-// fuzzy marker so that rules differing only in which field may be fuzzy (04
-// and 05, for example) stay distinct. Labels name fields, not rule numbers.
-func New() (*rules.RuleSet, error) {
+// New returns the patientmatching.org specification v3.4.1 matching rules as
+// three stages: "category1" (Table 1, standalone), then "household" and
+// "individual" (Category 2, section III.C.2–C.5; the individual stage requires
+// the household stage, so a Category 2 person match needs both).
+//
+// Category 1: each Rule is labeled with its fields joined by "-", keeping the
+// "*" fuzzy marker so that rules differing only in which field may be fuzzy
+// (04 and 05, for example) stay distinct. Labels name fields, not rule numbers.
+//
+// Category 2 is a two-step process:
+//  1. Household match (Table 2-H): narrow candidates to those sharing household-level fields
+//  2. Individual match (Table 2-I): within that household, identify the individual by First Name + DOB
+//
+// Fuzzy matching: First Name may be Damerau-Levenshtein distance 1 when length ≥ 5;
+// DOB may be ±1 calendar day. A Category 2 hit is fuzzy in only one field. v3.4.1 §V.E
+// states no per-combination cap, and its Table 2 never expressly allows more
+// than one fuzzy field; CMS v3.2.2 §III.C capped it — "Unless Table 2
+// expressly states otherwise, no more than one field in a qualifying
+// combination may be satisfied by fuzzy comparison." This package takes that
+// stricter reading: a conservative subset of the permissive match set.
+func New() (*matchingrules.MatchingRules, error) {
 	seqs := make(map[string]*normalization.NormalizationSequence, len(normalizations))
 	for k, names := range normalizations {
 		seq, err := newSequence(names)
@@ -161,14 +177,56 @@ func New() (*rules.RuleSet, error) {
 	}
 	alts := fieldAlternatives{name: nameAlt, dob: dobAlt, nick: nickAlt}
 
-	ruleList, err := rowRules(category1, seqs, alts)
+	category1Rules, err := rowRules(category1, seqs, alts)
 	if err != nil {
 		return nil, err
 	}
-	return &rules.RuleSet{
-		Rules:       ruleList,
-		Constraints: []rules.Rule{suffixConstraint(seqs)},
-	}, nil
+
+	// Household stage rules from Table 2-H.
+	householdRules := make([]rules.Rule, 0, len(category2Household))
+	for _, h := range category2Household {
+		names := strings.Fields(h.fields)
+		label := strings.Join(names, "-")
+		components, err := ruleComponents(h.id, names, seqs, "", alts)
+		if err != nil {
+			return nil, err
+		}
+		householdRules = append(householdRules, rules.Rule{
+			Label:      label,
+			Components: components,
+		})
+	}
+
+	// Individual stage, Table 2-I row I-01: First Name + DOB, either fuzzy,
+	// built like a Category 1 row (one fuzzy field per hit, plus a nickname
+	// variant). The suffix check applies here, where the person is identified.
+	individual := []struct{ id, fields string }{{"I-01", "given* birthDate*"}}
+	individualRules, err := rowRules(individual, seqs, alts)
+	if err != nil {
+		return nil, err
+	}
+
+	return matchingrules.New([]matchingrules.Stage{
+		{
+			Name: "category1",
+			Rules: rules.RuleSet{
+				Rules:       category1Rules,
+				Constraints: []rules.Rule{suffixConstraint("category1", seqs)},
+			},
+		},
+		{
+			Name:  "household",
+			Rules: rules.RuleSet{Rules: householdRules},
+		},
+		{
+			Name:     "individual",
+			Requires: []string{"household"},
+			Rules: rules.RuleSet{
+				Rules:       individualRules,
+				Constraints: []rules.Rule{suffixConstraint("individual", seqs)},
+			},
+		},
+	})
 }
 
 // rowRules turns specification rows into Rules. Each Rule is labeled with its
@@ -280,9 +338,11 @@ func nicknamesToGiven() (demographicalts.DemographicAlternativesFn, error) {
 // suffixConstraint is the generational suffix check (§V.B). A Constraint
 // vetoes a match only when both records have a suffix and they differ, so a
 // record without one still matches. "Jr." and "JR" normalize to the same value.
-func suffixConstraint(seqs map[string]*normalization.NormalizationSequence) rules.Rule {
+// The rule Label is prefixed with the stage name: matchingrules requires
+// labels to be unique across stages.
+func suffixConstraint(stage string, seqs map[string]*normalization.NormalizationSequence) rules.Rule {
 	return rules.Rule{
-		Label: Suffix,
+		Label: stage + "-" + Suffix,
 		Components: []rules.RuleDemographic{{
 			Label:          Suffix,
 			Keys:           []string{Suffix},
@@ -379,85 +439,4 @@ var category2Household = []struct {
 	{"H-12", "phone zip"},
 	{"H-13", "email zip"},
 	{"H-14", "phone line"},
-}
-
-// NewCategory2 returns the Category 2 (Household + Individual) matching rules
-// of the patientmatching.org specification v3.4.1, section III.C.2–C.5.
-//
-// Category 2 is a two-step process:
-//  1. Household match (Table 2-H): narrow candidates to those sharing household-level fields
-//  2. Individual match (Table 2-I): within that household, identify the individual by First Name + DOB
-//
-// The returned MatchingRules has two stages: "household" and "individual". The
-// individual stage requires the household stage, so a person match needs both.
-//
-// Fuzzy matching: First Name may be Damerau-Levenshtein distance 1 when length ≥ 5;
-// DOB may be ±1 calendar day. A hit is fuzzy in only one field. v3.4.1 §V.E
-// states no per-combination cap, and its Table 2 never expressly allows more
-// than one fuzzy field; CMS v3.2.2 §III.C capped it — "Unless Table 2
-// expressly states otherwise, no more than one field in a qualifying
-// combination may be satisfied by fuzzy comparison." This package takes that
-// stricter reading: a conservative subset of the permissive match set.
-func NewCategory2() (*matchingrules.MatchingRules, error) {
-	seqs := make(map[string]*normalization.NormalizationSequence, len(normalizations))
-	for k, names := range normalizations {
-		seq, err := newSequence(names)
-		if err != nil {
-			return nil, fmt.Errorf("normalizations for %s: %w", k, err)
-		}
-		seqs[k] = seq
-	}
-
-	nameAlt, err := demographicalts.New("dameraulevenshtein-1-5")
-	if err != nil {
-		return nil, err
-	}
-	dobAlt, err := demographicalts.New("dateofbirth")
-	if err != nil {
-		return nil, err
-	}
-	nickAlt, err := nicknamesToGiven()
-	if err != nil {
-		return nil, err
-	}
-	alts := fieldAlternatives{name: nameAlt, dob: dobAlt, nick: nickAlt}
-
-	// Build household stage rules from Table 2-H.
-	householdRules := make([]rules.Rule, 0, len(category2Household))
-	for _, h := range category2Household {
-		names := strings.Fields(h.fields)
-		label := strings.Join(names, "-")
-		components, err := ruleComponents(h.id, names, seqs, "", alts)
-		if err != nil {
-			return nil, err
-		}
-		householdRules = append(householdRules, rules.Rule{
-			Label:      label,
-			Components: components,
-		})
-	}
-
-	// Individual stage, Table 2-I row I-01: First Name + DOB, either fuzzy,
-	// built like a Category 1 row (one fuzzy field per hit, plus a nickname
-	// variant). The suffix check applies here, where the person is identified.
-	individual := []struct{ id, fields string }{{"I-01", "given* birthDate*"}}
-	individualRules, err := rowRules(individual, seqs, alts)
-	if err != nil {
-		return nil, err
-	}
-
-	return matchingrules.New([]matchingrules.Stage{
-		{
-			Name:  "household",
-			Rules: rules.RuleSet{Rules: householdRules},
-		},
-		{
-			Name:     "individual",
-			Requires: []string{"household"},
-			Rules: rules.RuleSet{
-				Rules:       individualRules,
-				Constraints: []rules.Rule{suffixConstraint(seqs)},
-			},
-		},
-	})
 }

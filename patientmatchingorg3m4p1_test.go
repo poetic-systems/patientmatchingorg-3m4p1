@@ -76,11 +76,24 @@ func TestCategory1MatchesSpec(t *testing.T) {
 	}
 }
 
-func TestNew(t *testing.T) {
-	rs, err := New()
+// category1Stage returns the Category 1 stage of New.
+func category1Stage(t *testing.T) matchingrules.Stage {
+	t.Helper()
+	mr, err := New()
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, s := range mr.Stages() {
+		if s.Name == "category1" {
+			return s
+		}
+	}
+	t.Fatal("no category1 stage")
+	return matchingrules.Stage{}
+}
+
+func TestNew(t *testing.T) {
+	rs := category1Stage(t).Rules
 	flat, err := rs.Flatten()
 	if err != nil {
 		t.Fatal(err)
@@ -160,10 +173,7 @@ func assertOneAlternative(t *testing.T, label string, components []rules.RuleDem
 }
 
 func TestNormalizations(t *testing.T) {
-	rs, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	rs := category1Stage(t).Rules
 	seqs := make(map[string]*normalization.NormalizationSequence)
 	for _, r := range rs.Rules {
 		for _, c := range r.Components {
@@ -214,10 +224,7 @@ func TestNormalizations(t *testing.T) {
 // TestUnavailable checks values that fail normalization: Match treats the
 // error as an unavailable field, so the rule cannot match on it.
 func TestUnavailable(t *testing.T) {
-	rs, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	rs := category1Stage(t).Rules
 	seqs := make(map[string]*normalization.NormalizationSequence)
 	for _, r := range rs.Rules {
 		for _, c := range r.Components {
@@ -241,10 +248,7 @@ func TestUnavailable(t *testing.T) {
 // TestDOBPlaceholder checks that a placeholder date is removed after
 // dateofbirth normalizes it to ISO 8601: it has no value, and no error.
 func TestDOBPlaceholder(t *testing.T) {
-	rs, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	rs := category1Stage(t).Rules
 	for _, r := range rs.Rules {
 		for _, c := range r.Components {
 			if c.Keys[0] != BirthDate {
@@ -261,10 +265,7 @@ func TestDOBPlaceholder(t *testing.T) {
 }
 
 func TestPlaintextMatch(t *testing.T) {
-	rs, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	rs := category1Stage(t).Rules
 	a := map[string]string{
 		Given: "José", Family: "O'Brien", BirthDate: "1980-02-29",
 		Phone: "(212) 736-5000", Email: "Jane.Roe@Mail.org", SSNLast4: "4821",
@@ -308,7 +309,7 @@ func TestPlaintextMatch(t *testing.T) {
 		if left == nil {
 			left = a
 		}
-		mr, err := matchingrules.New([]matchingrules.Stage{{Name: "direct", Rules: *rs}})
+		mr, err := matchingrules.New([]matchingrules.Stage{{Name: "direct", Rules: rs}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -327,10 +328,7 @@ func TestPlaintextMatch(t *testing.T) {
 // removed as a placeholder when the city, region and postal code are in the
 // context, and that an ordinary address is kept.
 func TestInstitutionalAddress(t *testing.T) {
-	rs, err := New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	rs := category1Stage(t).Rules
 	var seq *normalization.NormalizationSequence
 	for _, r := range rs.Rules {
 		for _, c := range r.Components {
