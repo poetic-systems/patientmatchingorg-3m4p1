@@ -1,5 +1,5 @@
 // Package patientmatchingorg3m4p1 provides the patientmatching.org specification
-// v3.4.1 matching rules as a go-opm-core RuleSet.
+// v3.4.1 matching rules as a poem-core RuleSet.
 package patientmatchingorg3m4p1
 
 import (
@@ -74,7 +74,7 @@ func knownNameKeys(key string) []string {
 
 // normalizations lists, in order, how each demographic is normalized. A
 // "placeholder-" name is one of this module's placeholder lists; the rest are
-// registered go-opm-core normalizations. Placeholders are removed after the
+// registered poem-core normalizations. Placeholders are removed after the
 // other normalizations. Names are also checked before them, because the name
 // placeholders ("Test Patient", "Baby Boy", "N/A") contain the whitespace and
 // punctuation that us-reduced_v0 removes.
@@ -255,7 +255,7 @@ func nicknameRules(rows []struct{ id, fields string }, seqs map[string]*normaliz
 	return out, nil
 }
 
-// nicknamesToGiven wraps go-opm-core's "nicknames" alternatives so that a
+// nicknamesToGiven wraps poem-core's "nicknames" alternatives so that a
 // nickname may match only the other record's given name, never one of its
 // nicknames. Core sets MayMatch to both labels, which lets two different names
 // that share a nickname match each other: William and Robert both list

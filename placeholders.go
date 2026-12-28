@@ -9,7 +9,7 @@ import (
 )
 
 // Placeholder lists for specification v3.4.1 (§V.D). They live here, not in
-// go-opm-core, because placeholder removal changes from one version to the next.
+// poem-core, because placeholder removal changes from one version to the next.
 var notAsciiDigit = runes.Predicate(func(r rune) bool {
 	return r < '0' || r > '9'
 })
