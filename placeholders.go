@@ -5,6 +5,7 @@ import (
 
 	"github.com/poetic-systems/poem-core/pkg/normalization"
 	"github.com/poetic-systems/poem-core/pkg/normalization/placeholder"
+	"github.com/poetic-systems/poem-core/pkg/normalization/placeholder/institutionaladdress"
 	"golang.org/x/text/runes"
 )
 
@@ -159,6 +160,13 @@ var address = []placeholder.PlaceholderCheck{
 	&placeholder.StringCheck{Value: "Unknown"},
 	&placeholder.StringCheck{Value: "Homeless"},
 	&placeholder.StringCheck{Value: "No Fixed Address"},
+	// a known institutional address (nursing home, shelter, correctional
+	// facility, ...); city, region and postal code come from the context.
+	&institutionaladdress.Check{
+		CityKey:  normalization.AddressCityKey,
+		StateKey: normalization.AddressRegionKey,
+		ZipKey:   normalization.AddressPostalKey,
+	},
 	// ZIP 00000 or 99999
 	// TODO: use normalization/address/projectusat to parse the address and
 	// check the zip (consider if this is too inefficient)

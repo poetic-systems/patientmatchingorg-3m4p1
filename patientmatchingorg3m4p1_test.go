@@ -322,3 +322,49 @@ func TestPlaintextMatch(t *testing.T) {
 		}
 	}
 }
+
+// TestInstitutionalAddress checks that a known institutional address is
+// removed as a placeholder when the city, region and postal code are in the
+// context, and that an ordinary address is kept.
+func TestInstitutionalAddress(t *testing.T) {
+	rs, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seq *normalization.NormalizationSequence
+	for _, r := range rs.Rules {
+		for _, c := range r.Components {
+			if c.Keys[0] == Line {
+				seq = c.Normalizations
+			}
+		}
+	}
+	if seq == nil {
+		t.Fatal("no address line sequence")
+	}
+	ctx := func(city, region, postal string) normalization.ContextFunc {
+		m := map[string]string{
+			normalization.AddressCityKey:   city,
+			normalization.AddressRegionKey: region,
+			normalization.AddressPostalKey: postal,
+		}
+		return func(k string) (string, bool) { v, ok := m[k]; return v, ok }
+	}
+	for _, tc := range []struct {
+		name, line string
+		cfn        normalization.ContextFunc
+		removed    bool
+	}{
+		{"institutional", "GLEN RAY RD. BOX A", ctx("ALDERSON", "WV", "24910"), true},
+		{"ordinary address kept", "500 Broadway Apt 4", ctx("New York", "NY", "10012"), false},
+	} {
+		got, err := seq.WithContext(tc.cfn).Apply(tc.line)
+		if tc.removed {
+			if err != nil || got != "" {
+				t.Errorf("%s: got %q, %v; want removed placeholder", tc.name, got, err)
+			}
+		} else if err != nil || got == "" {
+			t.Errorf("%s: got %q, %v; want a kept address", tc.name, got, err)
+		}
+	}
+}
