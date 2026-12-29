@@ -144,6 +144,64 @@ func TestAllKnownNames(t *testing.T) {
 	}
 }
 
+// TestAllKnownContactValues checks that line, phone, email and zip read the
+// same numbered keys as names, so a record's second address or phone is not
+// thrown away before matching.
+func TestAllKnownContactValues(t *testing.T) {
+	m := category1Matcher(t)
+	key := patientmatchingorg3m4p1.KnownNameKey
+	// rule 11: given birthDate phone
+	byPhone := map[string]string{"given": "Amara", "birthDate": "1990-01-02", "phone": "2127361234"}
+	// rule 12: given birthDate email
+	byEmail := map[string]string{"given": "Amara", "birthDate": "1990-01-02", "email": "amara@example.org"}
+	// rule 01: given* family* birthDate* line*
+	byLine := map[string]string{"given": "Amara", "family": "Okafor", "birthDate": "1990-01-02", "line": "12 Oak St"}
+	for _, tc := range []struct {
+		name        string
+		left, right map[string]string
+		want        bool
+	}{
+		{"second phone on the left", with(byPhone, "phone", "3125550199", key("phone", 1), "2127361234"), byPhone, true},
+		{"third email on the right", byEmail, with(byEmail, "email", "old@example.org", key("email", 2), "amara@example.org"), true},
+		{"old address on the left", with(byLine, "line", "9 Elm Ave", key("line", 1), "12 Oak St"), byLine, true},
+		{"no shared phone", with(byPhone, "phone", "3125550199", key("phone", 1), "7735550123"), byPhone, false},
+		{"beyond the cap", with(byPhone, "phone", "3125550199",
+			key("phone", patientmatchingorg3m4p1.MaxKnownNames), "2127361234"), byPhone, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := compareRaw(t, m, tc.left, tc.right)
+			if got.Matched != tc.want {
+				t.Errorf("Matched = %t, want %t; rules=%v", got.Matched, tc.want, trueKeys(got.Rules))
+			}
+		})
+	}
+}
+
+func TestCategory2KnownContactValues(t *testing.T) {
+	m := category2Matcher(t)
+	key := patientmatchingorg3m4p1.KnownNameKey
+	// H-12 (phone zip) with I-01 (given* birthDate*). The birth dates are a
+	// day apart so that rule 11 (given birthDate phone, exact) cannot match
+	// first: only the household stage, through zip.1, can.
+	person := map[string]string{"given": "Elizabeth", "birthDate": "2012-03-04", "phone": "2127361234", "zip": "60614"}
+	moved := with(person, "birthDate", "2012-03-05", "zip", "10027")
+	for _, tc := range []struct {
+		name string
+		left map[string]string
+		want bool
+	}{
+		{"previous zip on the left", with(moved, key("zip", 1), "60614"), true},
+		{"no shared zip", moved, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := compareRaw(t, m, tc.left, person)
+			if got.Matched != tc.want {
+				t.Errorf("Matched = %t, want %t; stages=%v rules=%v", got.Matched, tc.want, got.Stages, trueKeys(got.Rules))
+			}
+		})
+	}
+}
+
 func TestCategory2NicknameAndSuffix(t *testing.T) {
 	m := category2Matcher(t)
 	household := map[string]string{"ssnLast4": "4821", "phone": "2127361234", "birthDate": "2012-03-04"}

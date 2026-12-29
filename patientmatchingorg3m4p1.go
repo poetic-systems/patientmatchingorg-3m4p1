@@ -40,18 +40,23 @@ const (
 	Suffix       = "suffix"       // Patient.name.suffix (generational only)
 )
 
-// MaxKnownNames is how many names of one kind (given or family) a record may
-// carry for all-known-names matching (§V.B). The first is under the plain key
-// and the others under KnownNameKey(key, 1..MaxKnownNames-1). Every key is
-// hashed, so each extra name multiplies the hash count of the rules using it.
+// MaxKnownNames is how many values of one kind a record may carry: names for
+// all-known-names matching (§V.B), and also lines, phones, emails and zips, so
+// that a record's other addresses and contact points are matched rather than
+// dropped. The first is under the plain key and the others under
+// KnownNameKey(key, 1..MaxKnownNames-1). Every key is hashed, so each extra
+// value multiplies the hash count of the rules using it.
 const MaxKnownNames = 4
 
-// KnownNameKey returns the raw demographic key of the i-th known name for key
-// (Given or Family). Index 0 is the key itself, so a record with one name
-// needs nothing new: "given", "given.1", "given.2", and so on.
+// KnownNameKey returns the raw demographic key of the i-th known value for key
+// (Given, Family, Line, Phone, Email or ZIP). Index 0 is the key itself, so a
+// record with one value needs nothing new: "given", "given.1", "given.2", and
+// so on. The name predates the contact fields; it is kept so callers do not
+// break.
 //
-// This key convention is provisional. It belongs to the translation layer
-// (patientmatchingorg-3m4p1 #6), which has not been designed yet.
+// This key convention is provisional. It is shared with the translation
+// layer (patientmatchingorg-3m4p1 #6): patient-demographics-parser's ToMap
+// emits these keys.
 func KnownNameKey(key string, i int) string {
 	if i == 0 {
 		return key
@@ -59,9 +64,11 @@ func KnownNameKey(key string, i int) string {
 	return fmt.Sprintf("%s.%d", key, i)
 }
 
-func knownNameKeys(key string) []string {
+// knownKeys lists every raw key a rule component reads for key: all the
+// numbered keys for a demographic that may hold several values, or key alone.
+func knownKeys(key string) []string {
 	switch key {
-	case Given, Family:
+	case Given, Family, Line, Phone, Email, ZIP:
 	default:
 		return []string{key}
 	}
@@ -384,7 +391,7 @@ func ruleComponents(ruleID string, names []string, seqs map[string]*normalizatio
 		}
 		components = append(components, rules.RuleDemographic{
 			Label:          k,
-			Keys:           knownNameKeys(k),
+			Keys:           knownKeys(k),
 			Normalizations: seq,
 			Alternatives:   alt,
 		})
