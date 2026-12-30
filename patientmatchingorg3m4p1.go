@@ -40,29 +40,6 @@ const (
 	Suffix       = "suffix"       // Patient.name.suffix (generational only)
 )
 
-// DefaultMaxKnownValues is how many values of one kind New reads by default:
-// names for all-known-names matching (§V.B), and also lines, phones, emails
-// and zips, so that a record's other addresses and contact points are matched
-// rather than dropped. The specification sets no limit ("Matching shall
-// evaluate against all known values for a field"); this bound exists only
-// because poem-core rules list their raw keys up front. It is far above any
-// real record, and a key a record does not carry costs one map lookup, not a
-// hash. Raise it with WithMaxKnownValues if a record can exceed it.
-const DefaultMaxKnownValues = 64
-
-// Option configures New.
-type Option func(*config)
-
-type config struct{ maxKnown int }
-
-// WithMaxKnownValues sets how many values of one kind (given, family, line,
-// phone, email, zip) the rules read: the first under the plain key, the rest
-// under KnownNameKey(key, 1..n-1). Values past n are ignored. n < 1 is
-// treated as 1.
-func WithMaxKnownValues(n int) Option {
-	return func(c *config) { c.maxKnown = max(n, 1) }
-}
-
 // KnownNameKey returns the raw demographic key of the i-th known value for key
 // (Family, Line, Phone, Email or ZIP; not Given, whose later values are middle names). Index 0 is the key itself, so a
 // record with one value needs nothing new: "family", "family.1", "family.2", and
@@ -79,19 +56,15 @@ func KnownNameKey(key string, i int) string {
 	return fmt.Sprintf("%s.%d", key, i)
 }
 
-// knownKeys lists every raw key a rule component reads for key: the first n
-// numbered keys for a demographic that may hold several values, or key alone.
-func knownKeys(key string, n int) []string {
+// knownKeys lists the raw keys a rule component reads for key. A demographic
+// that may hold several values is read through poem-core's prefix key "key*":
+// key itself, then key.1, key.2, and so on, with no fixed limit.
+func knownKeys(key string) []string {
 	switch key {
 	case Family, Line, Phone, Email, ZIP:
-	default:
-		return []string{key}
+		return []string{key + "*"}
 	}
-	keys := make([]string, n)
-	for i := range keys {
-		keys[i] = KnownNameKey(key, i)
-	}
-	return keys
+	return []string{key}
 }
 
 // normalizations lists, in order, how each demographic is normalized. A
@@ -173,11 +146,7 @@ var category1 = []struct{ id, fields string }{
 // expressly states otherwise, no more than one field in a qualifying
 // combination may be satisfied by fuzzy comparison." This package takes that
 // stricter reading: a conservative subset of the permissive match set.
-func New(opts ...Option) (*matchingrules.MatchingRules, error) {
-	cfg := config{maxKnown: DefaultMaxKnownValues}
-	for _, o := range opts {
-		o(&cfg)
-	}
+func New() (*matchingrules.MatchingRules, error) {
 	seqs := make(map[string]*normalization.NormalizationSequence, len(normalizations))
 	for k, names := range normalizations {
 		seq, err := newSequence(names)
@@ -201,7 +170,7 @@ func New(opts ...Option) (*matchingrules.MatchingRules, error) {
 	if err != nil {
 		return nil, err
 	}
-	alts := fieldAlternatives{name: nameAlt, dob: dobAlt, nick: nickAlt, maxKnown: cfg.maxKnown}
+	alts := fieldAlternatives{name: nameAlt, dob: dobAlt, nick: nickAlt}
 
 	category1Rules, err := rowRules(category1, seqs, alts)
 	if err != nil {
@@ -303,7 +272,6 @@ func rowRules(rows []struct{ id, fields string }, seqs map[string]*normalization
 // fieldAlternatives holds the alternatives functions a component may use.
 type fieldAlternatives struct {
 	name, dob, nick demographicalts.DemographicAlternativesFn
-	maxKnown        int // see WithMaxKnownValues
 }
 
 // nickKey marks the nickname variant of a rule in ruleComponents. It is not a
@@ -411,7 +379,7 @@ func ruleComponents(ruleID string, names []string, seqs map[string]*normalizatio
 		}
 		components = append(components, rules.RuleDemographic{
 			Label:          k,
-			Keys:           knownKeys(k, alts.maxKnown),
+			Keys:           knownKeys(k),
 			Normalizations: seq,
 			Alternatives:   alt,
 		})

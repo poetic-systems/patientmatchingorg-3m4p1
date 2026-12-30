@@ -15,9 +15,9 @@ func category1Matcher(t *testing.T) match.Matcher {
 	return category1MatcherWith(t)
 }
 
-func category1MatcherWith(t *testing.T, opts ...patientmatchingorg3m4p1.Option) match.Matcher {
+func category1MatcherWith(t *testing.T) match.Matcher {
 	t.Helper()
-	all, err := patientmatchingorg3m4p1.New(opts...)
+	all, err := patientmatchingorg3m4p1.New()
 	if err != nil {
 		t.Fatalf("New: %s", err)
 	}
@@ -238,25 +238,14 @@ func trueKeys(m map[string]bool) []string {
 	return out
 }
 
-// TestMaxKnownValuesOption checks that the cap is only a default: a caller may
-// lower it, and values past it are then not read.
-func TestMaxKnownValuesOption(t *testing.T) {
-	m := category1MatcherWith(t, patientmatchingorg3m4p1.WithMaxKnownValues(2))
+// TestKnownValuesUnbounded checks that known values have no fixed limit: a
+// phone far past any earlier cap still matches.
+func TestKnownValuesUnbounded(t *testing.T) {
+	m := category1Matcher(t)
 	key := patientmatchingorg3m4p1.KnownNameKey
-	byPhone := map[string]string{"given": "Amara", "birthDate": "1990-01-02", "phone": "2127361234"}
-	for _, tc := range []struct {
-		name string
-		left map[string]string
-		want bool
-	}{
-		{"within the cap", with(byPhone, "phone", "3125550199", key("phone", 1), "2127361234"), true},
-		{"past the cap", with(byPhone, "phone", "3125550199", key("phone", 2), "2127361234"), false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got := compareRaw(t, m, tc.left, byPhone)
-			if got.Matched != tc.want {
-				t.Errorf("Matched = %t, want %t; rules=%v", got.Matched, tc.want, trueKeys(got.Rules))
-			}
-		})
+	right := map[string]string{"given": "Amara", "birthDate": "1990-01-02", "phone": "2127361234"}
+	left := with(right, "phone", "3125550199", key("phone", 100), "2127361234")
+	if got := compareRaw(t, m, left, right); !got.Matched {
+		t.Errorf("Matched = false; rules=%v", trueKeys(got.Rules))
 	}
 }

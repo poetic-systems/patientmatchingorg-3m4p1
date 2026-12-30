@@ -119,7 +119,7 @@ func TestNew(t *testing.T) {
 			t.Fatalf("rule %s: %d components, want %d", row.id, len(orig.Components), len(names))
 		}
 		for j, c := range orig.Components {
-			if want := strings.TrimSuffix(names[j], "*"); c.Keys[0] != want {
+			if want := strings.TrimSuffix(names[j], "*"); baseKey(c) != want {
 				t.Errorf("rule %s: component %d key %q, want %q", row.id, j, c.Keys[0], want)
 			}
 			if c.Normalizations == nil || len(c.Normalizations.Seq) == 0 {
@@ -163,7 +163,7 @@ func assertOneAlternative(t *testing.T, label string, components []rules.RuleDem
 			continue
 		}
 		set++
-		if c.Keys[0] != key {
+		if baseKey(c) != key {
 			t.Errorf("%s: Alternatives on %s, want %s", label, c.Keys[0], key)
 		}
 	}
@@ -177,7 +177,7 @@ func TestNormalizations(t *testing.T) {
 	seqs := make(map[string]*normalization.NormalizationSequence)
 	for _, r := range rs.Rules {
 		for _, c := range r.Components {
-			seqs[c.Keys[0]] = c.Normalizations
+			seqs[baseKey(c)] = c.Normalizations
 		}
 	}
 	tests := []struct {
@@ -228,7 +228,7 @@ func TestUnavailable(t *testing.T) {
 	seqs := make(map[string]*normalization.NormalizationSequence)
 	for _, r := range rs.Rules {
 		for _, c := range r.Components {
-			seqs[c.Keys[0]] = c.Normalizations
+			seqs[baseKey(c)] = c.Normalizations
 		}
 	}
 	for _, tc := range []struct{ key, in string }{
@@ -332,7 +332,7 @@ func TestInstitutionalAddress(t *testing.T) {
 	var seq *normalization.NormalizationSequence
 	for _, r := range rs.Rules {
 		for _, c := range r.Components {
-			if c.Keys[0] == Line {
+			if baseKey(c) == Line {
 				seq = c.Normalizations
 			}
 		}
@@ -366,3 +366,7 @@ func TestInstitutionalAddress(t *testing.T) {
 		}
 	}
 }
+
+// baseKey is a component's first raw key without a poem-core prefix marker:
+// "phone*" reads phone, phone.1, phone.2 and so on.
+func baseKey(c rules.RuleDemographic) string { return strings.TrimSuffix(c.Keys[0], "*") }

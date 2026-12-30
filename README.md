@@ -89,10 +89,9 @@ name placeholders contain whitespace and punctuation.
   - *All known names:* `family` also reads `family.1` …
     `family.N` (`KnownNameKey`); a second `given` is a middle name and is
     not read. There is no per-record limit in the
-    specification; `DefaultMaxKnownValues` (64) only bounds the key list,
-    because poem-core rules declare their raw keys up front. Change it with
-    `New(WithMaxKnownValues(n))`. This key convention belongs to the
-    translation layer and may change with it.
+    specification, and none here: the rules read `family*`, poem-core's
+    prefix key for `family` and `family.N`. This key convention belongs to
+    the translation layer and may change with it.
 - **All known contact values.** `line`, `phone`, `email` and `zip` read the
   same numbered keys (`line.1`, `line.2`, …), so a record's previous address
   or second phone takes part in matching. The specification's Table 2 names
@@ -126,15 +125,9 @@ Settled by review (Aaron, 2026-12-29):
 - **Suffix and text-only names.** Parser additions: emit `suffix`, and split a
   text-only name into parts the way the specification, or failing that the
   reference implementation, does.
-- **Limit on known values.** There is none in the specification; the former
-  `MaxKnownNames = 4` cap was removed. `DefaultMaxKnownValues` is a bound on
-  the key list, not a matching rule.
-
-Still open:
-
-1. **Truly unbounded known values** wait on poem-core #60 (numbered-family keys),
-   whose rules list raw keys statically. A key a record lacks costs one map
-   lookup, so the 64-key default is cheap for ordinary records.
+- **Limit on known values.** There is none in the specification, and none
+  here: the former `MaxKnownNames = 4` cap and its replacement were removed
+  once poem-core gained prefix keys (`family*`).
 
 ## License
 
