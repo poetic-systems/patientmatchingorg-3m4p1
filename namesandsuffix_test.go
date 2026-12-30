@@ -134,7 +134,8 @@ func TestAllKnownNames(t *testing.T) {
 	}{
 		{"maiden name on the left", with(base, "family", "Smith", family1, "Okafor"), base, true},
 		{"maiden name on the right", base, with(base, "family", "Smith", family1, "Okafor"), true},
-		{"other given name on both sides", with(base, "given", "Ada", given1, "Amara"), with(base, "given", "Mara", given1, "Amara"), true},
+		// A second given is a middle name (Aaron, 2026-12-30), not a known first name.
+		{"middle name is not a known first name", with(base, "given", "Ada", given1, "Amara"), with(base, "given", "Mara", given1, "Amara"), false},
 		{"no shared name", with(base, "family", "Smith", family1, "Jones"), with(base, "family", "Brown"), false},
 		// The specification sets no limit: a tenth known name still matches.
 		{"tenth known name", with(base, "family", "Smith",

@@ -26,7 +26,7 @@ is tested against the specification's machine-readable Table 2
 
 Rules use FHIR R4 names where FHIR has one. The translation from documents
 to these keys lives outside this module: `ToMap()` in
-[patient-demographics-parser](https://github.com/poetic-systems/patient-demographics-parser)
+[patientdemographics](https://github.com/poetic-systems/patientdemographics)
 (FHIR and C-CDA) and
 [tokendemographics](https://github.com/poetic-systems/tokendemographics)
 (IAL2 tokens). See [Data fidelity](#data-fidelity) for what that translation
@@ -86,8 +86,9 @@ name placeholders contain whitespace and punctuation.
     nickname-to-nickname, which matches William to Robert through "bill").
     §V.B does not specify the direction; name-to-nickname is this package's
     choice, the narrower of the two readings.
-  - *All known names:* `given` and `family` also read `given.1` …
-    `given.N` (`KnownNameKey`). There is no per-record limit in the
+  - *All known names:* `family` also reads `family.1` …
+    `family.N` (`KnownNameKey`); a second `given` is a middle name and is
+    not read. There is no per-record limit in the
     specification; `DefaultMaxKnownValues` (64) only bounds the key list,
     because poem-core rules declare their raw keys up front. Change it with
     `New(WithMaxKnownValues(n))`. This key convention belongs to the
@@ -111,7 +112,7 @@ from a FHIR Patient to the keys above currently loses:
 | `name.suffix` not emitted, so the generational-suffix veto never fires | parser `ToMap` | 802 |
 | Text-only names (`{"use": "nickname", "text": …}`) have no `given`, so they are not read | parser `ToMap` | 5,052 |
 | Extra phones, emails, addresses and zips were emitted as `phone.1` etc. but not read by any rule | this module | fixed: now read (11,792 sides have more than one phone; 588 have more than one address) |
-| A second given name in one `name` (a middle name) becomes another known first name, `given.1` | parser `ToMap` | 31,596; kept, but it can match a middle name to a first name |
+| A second given name in one `name` (a middle name) is emitted as `given.1` | parser `ToMap` | 31,596; not read: a second given is a middle name |
 | `gender` is not a Table 2 field | spec | all; not a loss under v3.4.1 |
 
 Open questions:
@@ -131,10 +132,7 @@ Settled by review (Aaron, 2026-12-29):
 
 Still open:
 
-1. **Middle names.** Should a second `given` be a known first name (today)
-   or ignored as a middle name? Reading it finds more matches; it can also
-   match "Mary Ann" to "Ann".
-2. **Truly unbounded known values** needs prefix-key support in poem-core,
+1. **Truly unbounded known values** wait on poem-core #60 (numbered-family keys),
    whose rules list raw keys statically. A key a record lacks costs one map
    lookup, so the 64-key default is cheap for ordinary records.
 

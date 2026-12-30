@@ -64,13 +64,13 @@ func WithMaxKnownValues(n int) Option {
 }
 
 // KnownNameKey returns the raw demographic key of the i-th known value for key
-// (Given, Family, Line, Phone, Email or ZIP). Index 0 is the key itself, so a
-// record with one value needs nothing new: "given", "given.1", "given.2", and
+// (Family, Line, Phone, Email or ZIP; not Given, whose later values are middle names). Index 0 is the key itself, so a
+// record with one value needs nothing new: "family", "family.1", "family.2", and
 // so on. The name predates the contact fields; it is kept so callers do not
 // break.
 //
 // This key convention is provisional. It is shared with the translation
-// layer (patientmatchingorg-3m4p1 #6): patient-demographics-parser's ToMap
+// layer (patientmatchingorg-3m4p1 #6): patientdemographics' ToMap
 // emits these keys.
 func KnownNameKey(key string, i int) string {
 	if i == 0 {
@@ -83,7 +83,7 @@ func KnownNameKey(key string, i int) string {
 // numbered keys for a demographic that may hold several values, or key alone.
 func knownKeys(key string, n int) []string {
 	switch key {
-	case Given, Family, Line, Phone, Email, ZIP:
+	case Family, Line, Phone, Email, ZIP:
 	default:
 		return []string{key}
 	}
