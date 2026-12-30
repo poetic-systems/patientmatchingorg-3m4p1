@@ -28,7 +28,7 @@ Rules use FHIR R4 names where FHIR has one. The translation from documents
 to these keys lives outside this module: `ToMap()` in
 [patient-demographics-parser](https://github.com/poetic-systems/patient-demographics-parser)
 (FHIR and C-CDA) and
-[identity-token-demographics](https://github.com/poetic-systems/identity-token-demographics)
+[tokendemographics](https://github.com/poetic-systems/tokendemographics)
 (IAL2 tokens). See [Data fidelity](#data-fidelity) for what that translation
 keeps and drops.
 
@@ -87,10 +87,13 @@ name placeholders contain whitespace and punctuation.
     §V.B does not specify the direction; name-to-nickname is this package's
     choice, the narrower of the two readings.
   - *All known names:* `given` and `family` also read `given.1` …
-    `given.3` (`KnownNameKey`, `MaxKnownNames`). This key convention belongs
-    to the translation layer and may change with it.
+    `given.N` (`KnownNameKey`). There is no per-record limit in the
+    specification; `DefaultMaxKnownValues` (64) only bounds the key list,
+    because poem-core rules declare their raw keys up front. Change it with
+    `New(WithMaxKnownValues(n))`. This key convention belongs to the
+    translation layer and may change with it.
 - **All known contact values.** `line`, `phone`, `email` and `zip` read the
-  same numbered keys (`line.1` … `line.3`), so a record's previous address
+  same numbered keys (`line.1`, `line.2`, …), so a record's previous address
   or second phone takes part in matching. The specification's Table 2 names
   one Street Line, Phone Number and Email Address; reading every known value
   is this package's choice, the same reading §V.B gives names.
@@ -107,27 +110,33 @@ from a FHIR Patient to the keys above currently loses:
 | Second address line (the unit, e.g. `1E`) dropped: `line` is `address.line[0]` only | parser `ToMap` | 65,217 (72%) |
 | `name.suffix` not emitted, so the generational-suffix veto never fires | parser `ToMap` | 802 |
 | Text-only names (`{"use": "nickname", "text": …}`) have no `given`, so they are not read | parser `ToMap` | 5,052 |
-| More than `MaxKnownNames` (4) values of one kind are dropped | both | 0 in this set |
 | Extra phones, emails, addresses and zips were emitted as `phone.1` etc. but not read by any rule | this module | fixed: now read (11,792 sides have more than one phone; 588 have more than one address) |
 | A second given name in one `name` (a middle name) becomes another known first name, `given.1` | parser `ToMap` | 31,596; kept, but it can match a middle name to a first name |
 | `gender` is not a Table 2 field | spec | all; not a loss under v3.4.1 |
 
 Open questions:
 
-1. **Unit.** Join all `line` entries into `line` (keeps the unit, but a
-   record with the unit no longer equals one without it), or add a separate
-   unit key, or keep `line[0]`? The specification says "Street Line" without
-   saying whether the unit is part of it.
-2. **Suffix and text-only names** look like straightforward parser
-   additions: emit `suffix`, and split a text-only name into given/family
-   or pass it as a nickname candidate.
-3. **Middle names.** Should a second `given` be a known first name (today)
+Settled by review (Aaron, 2026-12-29):
+
+- **Unit.** Project US@ puts the secondary designator and unit in the street
+  line, so a unit on a second `address.line` after normalization is an
+  extraction or normalization bug, not an open question. Urbanization is a
+  separate issue.
+- **Suffix and text-only names.** Parser additions: emit `suffix`, and split a
+  text-only name into parts the way the specification, or failing that the
+  reference implementation, does.
+- **Limit on known values.** There is none in the specification; the former
+  `MaxKnownNames = 4` cap was removed. `DefaultMaxKnownValues` is a bound on
+  the key list, not a matching rule.
+
+Still open:
+
+1. **Middle names.** Should a second `given` be a known first name (today)
    or ignored as a middle name? Reading it finds more matches; it can also
    match "Mary Ann" to "Ann".
-4. **Cost.** Each numbered key multiplies a rule's hash count, and fuzzy
-   `line` multiplies again. Four lines in rule 01 is up to 4 × 4 × 4 key
-   combinations before alternatives. The cms-hte-validation L4 run will
-   measure it.
+2. **Truly unbounded known values** needs prefix-key support in poem-core,
+   whose rules list raw keys statically. A key a record lacks costs one map
+   lookup, so the 64-key default is cheap for ordinary records.
 
 ## License
 

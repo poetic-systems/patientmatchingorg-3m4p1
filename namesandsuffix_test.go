@@ -12,7 +12,12 @@ import (
 
 func category1Matcher(t *testing.T) match.Matcher {
 	t.Helper()
-	all, err := patientmatchingorg3m4p1.New()
+	return category1MatcherWith(t)
+}
+
+func category1MatcherWith(t *testing.T, opts ...patientmatchingorg3m4p1.Option) match.Matcher {
+	t.Helper()
+	all, err := patientmatchingorg3m4p1.New(opts...)
 	if err != nil {
 		t.Fatalf("New: %s", err)
 	}
@@ -131,9 +136,9 @@ func TestAllKnownNames(t *testing.T) {
 		{"maiden name on the right", base, with(base, "family", "Smith", family1, "Okafor"), true},
 		{"other given name on both sides", with(base, "given", "Ada", given1, "Amara"), with(base, "given", "Mara", given1, "Amara"), true},
 		{"no shared name", with(base, "family", "Smith", family1, "Jones"), with(base, "family", "Brown"), false},
-		// Index past MaxKnownNames is not read.
-		{"beyond the cap", with(base, "family", "Smith",
-			patientmatchingorg3m4p1.KnownNameKey("family", patientmatchingorg3m4p1.MaxKnownNames), "Okafor"), base, false},
+		// The specification sets no limit: a tenth known name still matches.
+		{"tenth known name", with(base, "family", "Smith",
+			patientmatchingorg3m4p1.KnownNameKey("family", 9), "Okafor"), base, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := compareRaw(t, m, tc.left, tc.right)
@@ -165,8 +170,8 @@ func TestAllKnownContactValues(t *testing.T) {
 		{"third email on the right", byEmail, with(byEmail, "email", "old@example.org", key("email", 2), "amara@example.org"), true},
 		{"old address on the left", with(byLine, "line", "9 Elm Ave", key("line", 1), "12 Oak St"), byLine, true},
 		{"no shared phone", with(byPhone, "phone", "3125550199", key("phone", 1), "7735550123"), byPhone, false},
-		{"beyond the cap", with(byPhone, "phone", "3125550199",
-			key("phone", patientmatchingorg3m4p1.MaxKnownNames), "2127361234"), byPhone, false},
+		{"tenth phone", with(byPhone, "phone", "3125550199",
+			key("phone", 9), "2127361234"), byPhone, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := compareRaw(t, m, tc.left, tc.right)
@@ -230,4 +235,27 @@ func trueKeys(m map[string]bool) []string {
 		}
 	}
 	return out
+}
+
+// TestMaxKnownValuesOption checks that the cap is only a default: a caller may
+// lower it, and values past it are then not read.
+func TestMaxKnownValuesOption(t *testing.T) {
+	m := category1MatcherWith(t, patientmatchingorg3m4p1.WithMaxKnownValues(2))
+	key := patientmatchingorg3m4p1.KnownNameKey
+	byPhone := map[string]string{"given": "Amara", "birthDate": "1990-01-02", "phone": "2127361234"}
+	for _, tc := range []struct {
+		name string
+		left map[string]string
+		want bool
+	}{
+		{"within the cap", with(byPhone, "phone", "3125550199", key("phone", 1), "2127361234"), true},
+		{"past the cap", with(byPhone, "phone", "3125550199", key("phone", 2), "2127361234"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := compareRaw(t, m, tc.left, byPhone)
+			if got.Matched != tc.want {
+				t.Errorf("Matched = %t, want %t; rules=%v", got.Matched, tc.want, trueKeys(got.Rules))
+			}
+		})
+	}
 }
