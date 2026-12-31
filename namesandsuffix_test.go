@@ -277,3 +277,41 @@ func TestKnownValuesUnbounded(t *testing.T) {
 		t.Errorf("Matched = false; rules=%v", trueKeys(got.Rules))
 	}
 }
+
+// H-12 (phone postal) and H-13 (email postal) compare five-digit ZIP Codes. The
+// birth dates are a day apart and the family names differ, so only those rows
+// can match.
+func TestZIPComparesFiveDigits(t *testing.T) {
+	m := category2Matcher(t)
+	for contact, value := range map[string]string{"phone": "2127361234", "email": "jane.roe@mail.org"} {
+		left := map[string]string{"given": "Elizabeth", "family": "Okafor", "birthDate": "2012-03-04", contact: value}
+		right := with(left, "family", "Adeyemi", "birthDate", "2012-03-05")
+		for _, tc := range []struct {
+			left, right string
+			want        bool
+		}{
+			{"07030", "07030", true},
+			{"07030", "07030-1234", true},
+			{"07030", "070301234", true},
+			{"07030", "07030 1234", true},
+			{"07030-1234", "07030-9999", true},
+			{"07030", "07031", false},
+			{"07030-1234", "07031-1234", false},
+			// Not a ZIP+4: left alone rather than cut to five digits.
+			{"70301", "70301234", false},
+			// A lost leading zero is an open question for the specification.
+			{"07030", "7030", false},
+		} {
+			t.Run(contact+"/"+tc.left+" vs "+tc.right, func(t *testing.T) {
+				for _, p := range [][2]map[string]string{
+					{with(left, "postal", tc.left), with(right, "postal", tc.right)},
+					{with(right, "postal", tc.right), with(left, "postal", tc.left)},
+				} {
+					if got := compareRaw(t, m, p[0], p[1]); got.Matched != tc.want {
+						t.Errorf("Matched = %t, want %t; rules=%v", got.Matched, tc.want, trueKeys(got.Rules))
+					}
+				}
+			})
+		}
+	}
+}

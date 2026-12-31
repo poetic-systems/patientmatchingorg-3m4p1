@@ -87,7 +87,7 @@ var normalizations = map[string][]string{
 	MemberID:     {"whitespace", "lowercase", "placeholder-subscriberid"},
 	SubscriberID: {"whitespace", "lowercase", "placeholder-subscriberid"},
 	Identifier:   {"whitespace", "lowercase"},
-	ZIP:          {"digits"},
+	ZIP:          {"digits", "zip5"},
 	Suffix:       {"generationalsuffix"},
 }
 
@@ -394,6 +394,8 @@ func newSequence(names []string) (*normalization.NormalizationSequence, error) {
 		var err error
 		if list, ok := placeholderLists[n]; ok {
 			norm = placeholder.New(n, list)
+		} else if n == "zip5" {
+			norm = zip5{}
 		} else {
 			norm, err = normalization.New(n)
 		}
@@ -403,6 +405,19 @@ func newSequence(names []string) (*normalization.NormalizationSequence, error) {
 		seq.Seq = append(seq.Seq, norm)
 	}
 	return seq, nil
+}
+
+// zip5 reduces a ZIP+4, already stripped to its nine digits, to the five-digit
+// ZIP Code. Specification v3.4.1 section IV.C, Table 3, lists the field as "ZIP
+// Code (5-digit)" but states no rule for ZIP+4; dropping the +4 is this
+// package's reading (#22). Any other value is left as it is.
+type zip5 struct{}
+
+func (zip5) Apply(digits string) (string, error) {
+	if len(digits) == 9 {
+		return digits[:5], nil
+	}
+	return digits, nil
 }
 
 // category2Household is Table 2-H (Household tier), specification section III.C.2.

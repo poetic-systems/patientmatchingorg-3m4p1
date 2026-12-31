@@ -97,6 +97,10 @@ name placeholders contain whitespace and punctuation.
   or second phone takes part in matching. The specification's Table 2 names
   one Street Line, Phone Number and Email Address; reading every known value
   is this package's choice, the same reading §V.B gives names.
+- **ZIP+4 is compared as a five-digit ZIP Code.** `07030-1234` matches `07030`.
+  §IV.C, Table 3 lists "ZIP Code (5-digit)" but states no rule for ZIP+4, so
+  dropping the +4 is this package's reading. Other lengths are left as they are,
+  including a ZIP that has lost its leading zero (`7030`).
 
 ## Data fidelity
 
