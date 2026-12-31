@@ -36,7 +36,7 @@ const (
 	MemberID     = "memberId"     // Member ID, with payer namespace
 	SubscriberID = "subscriberId" // Coverage.subscriberId, with payer namespace
 	Identifier   = "identifier"   // Patient.identifier, namespace (system) bound
-	ZIP          = "zip"          // Patient.address.postalCode
+	ZIP          = "postal"       // Patient.address.postalCode
 	Suffix       = "suffix"       // Patient.name.suffix (generational only)
 )
 
@@ -431,7 +431,7 @@ var category2Household = []struct {
 	{"H-09", "subscriberId line"},
 	{"H-10", "phone email"},
 	{"H-11", "ssnLast4 subscriberId"},
-	{"H-12", "phone zip"},
-	{"H-13", "email zip"},
+	{"H-12", "phone postal"},
+	{"H-13", "email postal"},
 	{"H-14", "phone line"},
 }

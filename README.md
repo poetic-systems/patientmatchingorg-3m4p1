@@ -92,7 +92,7 @@ name placeholders contain whitespace and punctuation.
     specification, and none here: the rules read `family*`, poem-core's
     prefix key for `family` and `family.N`. This key convention belongs to
     the translation layer and may change with it.
-- **All known contact values.** `line`, `phone`, `email` and `zip` read the
+- **All known contact values.** `line`, `phone`, `email` and `postal` read the
   same numbered keys (`line.1`, `line.2`, …), so a record's previous address
   or second phone takes part in matching. The specification's Table 2 names
   one Street Line, Phone Number and Email Address; reading every known value

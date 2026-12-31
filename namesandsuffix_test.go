@@ -214,17 +214,17 @@ func TestAllKnownContactValues(t *testing.T) {
 func TestCategory2KnownContactValues(t *testing.T) {
 	m := category2Matcher(t)
 	key := patientmatchingorg3m4p1.KnownNameKey
-	// H-12 (phone zip) with I-01 (given* birthDate*). The birth dates are a
+	// H-12 (phone postal) with I-01 (given* birthDate*). The birth dates are a
 	// day apart so that rule 11 (given birthDate phone, exact) cannot match
-	// first: only the household stage, through zip.1, can.
-	person := map[string]string{"given": "Elizabeth", "birthDate": "2012-03-04", "phone": "2127361234", "zip": "60614"}
-	moved := with(person, "birthDate", "2012-03-05", "zip", "10027")
+	// first: only the household stage, through postal.1, can.
+	person := map[string]string{"given": "Elizabeth", "birthDate": "2012-03-04", "phone": "2127361234", "postal": "60614"}
+	moved := with(person, "birthDate", "2012-03-05", "postal", "10027")
 	for _, tc := range []struct {
 		name string
 		left map[string]string
 		want bool
 	}{
-		{"previous zip on the left", with(moved, key("zip", 1), "60614"), true},
+		{"previous postal on the left", with(moved, key("postal", 1), "60614"), true},
 		{"no shared zip", moved, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
