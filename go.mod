@@ -3,7 +3,7 @@ module github.com/poetic-systems/patientmatchingorg-3m4p1
 go 1.26.0
 
 require (
-	github.com/poetic-systems/poem-core v0.0.0-20261230030140-94a2785a398f
+	github.com/poetic-systems/poem-core v0.0.0-20261231205837-bc1064eb4360
 	golang.org/x/text v0.44.0
 )
 

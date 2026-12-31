@@ -92,6 +92,34 @@ func TestGenerationalSuffixCheck(t *testing.T) {
 	}
 }
 
+// A suffix is a constraint: it can veto a match, never make one. Before
+// poem-core#61 was fixed, these all matched on the equal suffix alone.
+func TestEqualSuffixAloneIsNotAMatch(t *testing.T) {
+	m := category2Matcher(t)
+	robert := map[string]string{"given": "Robert", "family": "Okafor", "birthDate": "1950-01-02", "phone": "2127361234", "line": "48 Willow Ave"}
+	walter := map[string]string{"given": "Walter", "family": "Adeyemi", "birthDate": "1988-09-10", "phone": "3123461234", "line": "77 Oak Ave"}
+	for _, tc := range []struct {
+		name        string
+		left, right map[string]string
+		potential   bool
+	}{
+		{"strangers", robert, walter, false},
+		{"nothing but a suffix", map[string]string{}, map[string]string{}, false},
+		{"father and son, same household", robert, with(robert, "given", "James", "birthDate", "1975-06-14"), false},
+		{"only the household is known", map[string]string{"phone": "2127361234", "line": "48 Willow Ave"}, map[string]string{"phone": "2127361234", "line": "48 Willow Ave"}, true},
+	} {
+		for _, suffix := range []string{"", "Jr", "III"} {
+			t.Run(tc.name+"/"+suffix, func(t *testing.T) {
+				got := compareRaw(t, m, with(tc.left, "suffix", suffix), with(tc.right, "suffix", suffix))
+				if got.Matched || got.Potential != tc.potential {
+					t.Errorf("Matched = %t, Potential = %t, want false, %t; stages=%v constraints=%v",
+						got.Matched, got.Potential, tc.potential, got.Stages, got.Constraints)
+				}
+			})
+		}
+	}
+}
+
 func TestNicknames(t *testing.T) {
 	m := category1Matcher(t)
 	for _, tc := range []struct {
